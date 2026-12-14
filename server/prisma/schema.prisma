@@ -1,0 +1,19 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Book {
+  id         String   @id @default(cuid())
+  title      String
+  author     String
+  coverUrl   String?
+  externalId String?  @unique
+  createdAt  DateTime @default(now())
+}
