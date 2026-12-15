@@ -1,26 +1,52 @@
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
+import ThemeToggle from "@/components/ThemeToggle";
 
 function Navbar() {
+    const navigate = useNavigate();
+    const { data: session, isPending } = authClient.useSession();
+
+    async function handleLogout() {
+        await authClient.signOut();
+        navigate("/");
+    }
+
     return (
         <header className="border-b border-border bg-card">
             <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-                <Link to="/" className="font-serif text-xl font-bold">
-                    Bookie 📚 Your Book Club
+                <Link to={session ? "/dashboard" : "/"} className="font-serif text-xl font-bold">
+                    📚 Bookclub
                 </Link>
 
-                <div className="flex items-center gap-3">
-                    <Link
-                        to="/login"
-                        className="rounded-lg px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
-                    >
-                        Log in
-                    </Link>
-                    <Link
-                        to="/signup"
-                        className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
-                    >
-                        Sign up
-                    </Link>
+                <div className="flex items-center gap-2">
+                    <ThemeToggle />
+
+                    {isPending ? null : session ? (
+                        <>
+                            <span className="hidden px-2 text-sm text-muted-foreground sm:inline">
+                                Hi, {session.user.name}
+                            </span>
+                            <Button variant="outline" size="sm" onClick={handleLogout}>
+                                Log out
+                            </Button>
+                        </>
+                    ) : (
+                        <>
+                            <Link
+                                to="/login"
+                                className="rounded-lg px-4 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+                            >
+                                Log in
+                            </Link>
+                            <Link
+                                to="/signup"
+                                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+                            >
+                                Sign up
+                            </Link>
+                        </>
+                    )}
                 </div>
             </nav>
         </header>
