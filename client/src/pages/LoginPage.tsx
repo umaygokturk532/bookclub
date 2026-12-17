@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,9 +11,12 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { Link, useLocation, useNavigate } from "react-router";
 
 function LoginPage() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -34,7 +36,7 @@ function LoginPage() {
             return;
         }
 
-        navigate("/dashboard");
+        navigate(from, { replace: true });
     }
 
     return (

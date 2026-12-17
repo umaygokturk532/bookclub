@@ -24,9 +24,18 @@ function Navbar() {
 
                     {isPending ? null : session ? (
                         <>
-                            <span className="hidden px-2 text-sm text-muted-foreground sm:inline">
-                                Hi, {session.user.name}
-                            </span>
+                            <Link
+                                to="/dashboard"
+                                className="hidden rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground sm:inline"
+                            >
+                                Dashboard
+                            </Link>
+                            <Link
+                                to="/profile"
+                                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+                            >
+                                {session.user.name}
+                            </Link>
                             <Button variant="outline" size="sm" onClick={handleLogout}>
                                 Log out
                             </Button>
