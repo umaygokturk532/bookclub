@@ -31,6 +31,11 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
     res.status(500).json({ error: "Something went wrong" });
 });
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-});
+// Locally: start a normal server. On Vercel: Vercel runs the exported app itself.
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`Server running on http://localhost:${PORT}`);
+    });
+}
+
+export default app;
