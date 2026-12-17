@@ -13,11 +13,9 @@ function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {/* Public */}
-        <Route path="/" element={<HomePage />} />
-
-        {/* Only for logged-OUT users */}
+        {/* Only for logged-OUT users (logged-in users go to /dashboard) */}
         <Route element={<GuestRoute />}>
+          <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
         </Route>
