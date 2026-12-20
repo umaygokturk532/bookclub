@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
 import { isPasswordValid } from "@/lib/password-rules";
 import PasswordChecklist from "@/components/PasswordChecklist";
+import GoogleButton from "@/components/GoogleButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,10 +26,9 @@ function SignUpPage() {
     const [loading, setLoading] = useState(false);
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault(); // stop the browser from reloading the page
+        e.preventDefault();
         setError("");
 
-        // Client-side check (the server checks again, for real)
         if (!isPasswordValid(password)) {
             setError("Please choose a password that meets all the requirements.");
             return;
@@ -99,6 +99,15 @@ function SignUpPage() {
                         <Button type="submit" className="w-full" disabled={loading}>
                             {loading ? "Creating account..." : "Sign up"}
                         </Button>
+
+                        <div className="flex w-full items-center gap-3 text-xs text-muted-foreground">
+                            <div className="h-px flex-1 bg-border" />
+                            or
+                            <div className="h-px flex-1 bg-border" />
+                        </div>
+
+                        <GoogleButton />
+
                         <p className="text-sm text-muted-foreground">
                             Already have an account?{" "}
                             <Link to="/login" className="font-medium text-primary hover:underline">

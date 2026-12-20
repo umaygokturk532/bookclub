@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
+import GoogleButton from "@/components/GoogleButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +13,6 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import { Link, useLocation, useNavigate } from "react-router";
 
 function LoginPage() {
     const navigate = useNavigate();
@@ -80,6 +81,15 @@ function LoginPage() {
                         <Button type="submit" className="w-full" disabled={loading}>
                             {loading ? "Logging in..." : "Log in"}
                         </Button>
+
+                        <div className="flex w-full items-center gap-3 text-xs text-muted-foreground">
+                            <div className="h-px flex-1 bg-border" />
+                            or
+                            <div className="h-px flex-1 bg-border" />
+                        </div>
+
+                        <GoogleButton />
+
                         <p className="text-sm text-muted-foreground">
                             Don't have an account?{" "}
                             <Link to="/signup" className="font-medium text-primary hover:underline">

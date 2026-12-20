@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import UserAvatar from "@/components/UserAvatar";
 
 function Navbar() {
     const navigate = useNavigate();
@@ -34,7 +35,14 @@ function Navbar() {
                                 to="/profile"
                                 className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
                             >
-                                {session.user.name}
+                                <Link
+                                    to="/profile"
+                                    className="flex rounded-full ring-offset-2 ring-offset-card hover:ring-2 hover:ring-ring"
+                                    aria-label="Your profile"
+                                    title={session.user.name}
+                                >
+                                    <UserAvatar name={session.user.name} image={session.user.image} />
+                                </Link>
                             </Link>
                             <Button variant="outline" size="sm" onClick={handleLogout}>
                                 Log out

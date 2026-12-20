@@ -4,7 +4,6 @@ import { createAuthMiddleware, APIError } from "better-auth/api";
 import { prisma } from "./prisma.js";
 import { getPasswordError } from "./password.js";
 
-// Every route where a NEW password is chosen
 const passwordRoutes = ["/sign-up/email", "/reset-password", "/change-password"];
 
 export const auth = betterAuth({
@@ -18,11 +17,22 @@ export const auth = betterAuth({
         enabled: true,
         minPasswordLength: 8,
     },
+    socialProviders: {
+        google: {
+            clientId: process.env.GOOGLE_CLIENT_ID!,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+        },
+    },
+    account: {
+        accountLinking: {
+            enabled: true,
+            trustedProviders: ["google"],
+        },
+    },
     hooks: {
         before: createAuthMiddleware(async (ctx) => {
             if (!passwordRoutes.includes(ctx.path)) return;
 
-            // Sign-up sends "password"; reset/change send "newPassword"
             const password = ctx.body?.password ?? ctx.body?.newPassword;
             if (typeof password !== "string") return;
 

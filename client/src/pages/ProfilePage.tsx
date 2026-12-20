@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { isPasswordValid } from "@/lib/password-rules";
 import PasswordChecklist from "@/components/PasswordChecklist";
+import UserAvatar from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,19 +15,18 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 
-function getInitials(name: string) {
-    return name
-        .split(" ")
-        .filter(Boolean)
-        .map((word) => word[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
-}
-
 function ProfilePage() {
     const { data: session } = authClient.useSession();
     const user = session?.user;
+
+    // Does this user have a password (email sign-up), or only Google?
+    const [hasPassword, setHasPassword] = useState<boolean | null>(null);
+
+    useEffect(() => {
+        authClient.listAccounts().then(({ data }) => {
+            setHasPassword(!!data?.some((account) => account.providerId === "credential"));
+        });
+    }, []);
 
     // --- Profile form ---
     const [name, setName] = useState(user?.name ?? "");
@@ -76,7 +76,7 @@ function ProfilePage() {
         const { error } = await authClient.changePassword({
             currentPassword,
             newPassword,
-            revokeOtherSessions: true, // log out other devices
+            revokeOtherSessions: true,
         });
         setSavingPassword(false);
 
@@ -95,7 +95,7 @@ function ProfilePage() {
         <div className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-12">
             <h1 className="font-serif text-3xl font-bold">Your profile</h1>
 
-            {/* Profile card */}
+            {/* ===== Profile card ===== */}
             <Card>
                 <CardHeader>
                     <CardTitle className="font-serif text-xl">Profile</CardTitle>
@@ -105,9 +105,7 @@ function ProfilePage() {
                 <form onSubmit={handleProfileSubmit}>
                     <CardContent className="flex flex-col gap-4">
                         <div className="flex items-center gap-4">
-                            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary font-serif text-xl font-bold text-secondary-foreground">
-                                {getInitials(user.name)}
-                            </div>
+                            <UserAvatar name={user.name} image={user.image} size="lg" />
                             <div>
                                 <p className="font-medium">{user.name}</p>
                                 <p className="text-sm text-muted-foreground">{user.email}</p>
@@ -142,51 +140,65 @@ function ProfilePage() {
                 </form>
             </Card>
 
-            {/* Password card */}
-            <Card>
-                <CardHeader>
-                    <CardTitle className="font-serif text-xl">Change password</CardTitle>
-                    <CardDescription>You'll stay logged in on this device.</CardDescription>
-                </CardHeader>
+            {/* ===== Password card: Google-only users ===== */}
+            {hasPassword === false && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-serif text-xl">Password</CardTitle>
+                        <CardDescription>
+                            You signed in with Google, so there's no password to change.
+                        </CardDescription>
+                    </CardHeader>
+                </Card>
+            )}
 
-                <form onSubmit={handlePasswordSubmit}>
-                    <CardContent className="flex flex-col gap-4">
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="current-password">Current password</Label>
-                            <Input
-                                id="current-password"
-                                type="password"
-                                value={currentPassword}
-                                onChange={(e) => setCurrentPassword(e.target.value)}
-                                autoComplete="current-password"
-                                required
-                            />
-                        </div>
+            {/* ===== Password card: email/password users ===== */}
+            {hasPassword && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-serif text-xl">Change password</CardTitle>
+                        <CardDescription>You'll stay logged in on this device.</CardDescription>
+                    </CardHeader>
 
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="new-password">New password</Label>
-                            <Input
-                                id="new-password"
-                                type="password"
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.target.value)}
-                                autoComplete="new-password"
-                                required
-                            />
-                            <PasswordChecklist password={newPassword} />
-                        </div>
+                    <form onSubmit={handlePasswordSubmit}>
+                        <CardContent className="flex flex-col gap-4">
+                            <div className="flex flex-col gap-2">
+                                <Label htmlFor="current-password">Current password</Label>
+                                <Input
+                                    id="current-password"
+                                    type="password"
+                                    value={currentPassword}
+                                    onChange={(e) => setCurrentPassword(e.target.value)}
+                                    autoComplete="current-password"
+                                    required
+                                />
+                            </div>
 
-                        {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
-                        {passwordMessage && <p className="text-sm text-success">{passwordMessage}</p>}
-                    </CardContent>
+                            <div className="flex flex-col gap-2">
+                                <Label htmlFor="new-password">New password</Label>
+                                <Input
+                                    id="new-password"
+                                    type="password"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    autoComplete="new-password"
+                                    required
+                                />
+                                <PasswordChecklist password={newPassword} />
+                            </div>
 
-                    <CardFooter className="mt-6">
-                        <Button type="submit" disabled={savingPassword}>
-                            {savingPassword ? "Changing..." : "Change password"}
-                        </Button>
-                    </CardFooter>
-                </form>
-            </Card>
+                            {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
+                            {passwordMessage && <p className="text-sm text-success">{passwordMessage}</p>}
+                        </CardContent>
+
+                        <CardFooter className="mt-6">
+                            <Button type="submit" disabled={savingPassword}>
+                                {savingPassword ? "Changing..." : "Change password"}
+                            </Button>
+                        </CardFooter>
+                    </form>
+                </Card>
+            )}
         </div>
     );
 }
