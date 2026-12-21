@@ -8,17 +8,24 @@ import SignUpPage from "@/pages/SignUpPage";
 import DashboardPage from "@/pages/DashboardPage";
 import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
+import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
+import ResetPasswordPage from "@/pages/ResetPasswordPage";
 
 function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        {/* Only for logged-OUT users (logged-in users go to /dashboard) */}
+        {/* Only for logged-OUT users */}
+        {/* Only for logged-OUT users */}
         <Route element={<GuestRoute />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
+
+        {/* Public: works whether logged in or not */}
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Only for logged-IN users */}
         <Route element={<ProtectedRoute />}>

@@ -3,6 +3,8 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { prisma } from "./prisma.js";
 import { getPasswordError } from "./password.js";
+import { waitUntil } from "@vercel/functions";
+import { sendEmail } from "./email.js";
 
 const passwordRoutes = ["/sign-up/email", "/reset-password", "/change-password"];
 
@@ -16,6 +18,28 @@ export const auth = betterAuth({
     emailAndPassword: {
         enabled: true,
         minPasswordLength: 8,
+        revokeSessionsOnPasswordReset: true,
+        sendResetPassword: async ({ user, url }) => {
+            waitUntil(
+                sendEmail({
+                    to: user.email,
+                    subject: "Reset your bookclub password",
+                    text: `Someone asked to reset your bookclub password. If it was you, open this link within 1 hour: ${url}\n\nIf it wasn't you, you can ignore this email.`,
+                    html: `
+            <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+              <h2>Reset your password</h2>
+              <p>Someone asked to reset your bookclub password. If it was you, click the button below. The link works for 1 hour.</p>
+              <p>
+                <a href="${url}" style="display: inline-block; padding: 12px 20px; background: #8b6b47; color: #ffffff; text-decoration: none; border-radius: 6px;">
+                  Reset password
+                </a>
+              </p>
+              <p style="color: #777; font-size: 13px;">If it wasn't you, you can ignore this email. Your password won't change.</p>
+            </div>
+          `,
+                })
+            );
+        },
     },
     socialProviders: {
         google: {

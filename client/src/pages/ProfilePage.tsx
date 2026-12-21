@@ -56,11 +56,27 @@ function ProfilePage() {
     }
 
     // --- Password form ---
+    const [showPasswordForm, setShowPasswordForm] = useState(false);
     const [currentPassword, setCurrentPassword] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [passwordMessage, setPasswordMessage] = useState("");
     const [passwordError, setPasswordError] = useState("");
     const [savingPassword, setSavingPassword] = useState(false);
+    const [resetLinkSent, setResetLinkSent] = useState(false);
+
+    function openPasswordForm() {
+        setPasswordMessage("");
+        setPasswordError("");
+        setResetLinkSent(false);
+        setShowPasswordForm(true);
+    }
+
+    function closePasswordForm() {
+        setCurrentPassword("");
+        setNewPassword("");
+        setPasswordError("");
+        setShowPasswordForm(false);
+    }
 
     async function handlePasswordSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -84,9 +100,22 @@ function ProfilePage() {
             setPasswordError(error.message ?? "Could not change your password.");
             return;
         }
-        setCurrentPassword("");
-        setNewPassword("");
+        closePasswordForm();
         setPasswordMessage("Password changed. Other devices have been logged out.");
+    }
+
+    async function handleSendResetLink() {
+        setPasswordError("");
+        const { error } = await authClient.requestPasswordReset({
+            email: user!.email,
+            redirectTo: `${window.location.origin}/reset-password`,
+        });
+
+        if (error) {
+            setPasswordError(error.message ?? "Could not send the reset link.");
+            return;
+        }
+        setResetLinkSent(true);
     }
 
     if (!user) return null;
@@ -155,48 +184,86 @@ function ProfilePage() {
             {/* ===== Password card: email/password users ===== */}
             {hasPassword && (
                 <Card>
-                    <CardHeader>
-                        <CardTitle className="font-serif text-xl">Change password</CardTitle>
-                        <CardDescription>You'll stay logged in on this device.</CardDescription>
-                    </CardHeader>
-
-                    <form onSubmit={handlePasswordSubmit}>
-                        <CardContent className="flex flex-col gap-4">
-                            <div className="flex flex-col gap-2">
-                                <Label htmlFor="current-password">Current password</Label>
-                                <Input
-                                    id="current-password"
-                                    type="password"
-                                    value={currentPassword}
-                                    onChange={(e) => setCurrentPassword(e.target.value)}
-                                    autoComplete="current-password"
-                                    required
-                                />
+                    {!showPasswordForm ? (
+                        /* --- Collapsed: just a row with a button --- */
+                        <CardContent className="flex items-center justify-between gap-4">
+                            <div>
+                                <p className="font-serif text-xl font-semibold">Password</p>
+                                <p className="text-sm tracking-widest text-muted-foreground">••••••••</p>
+                                {passwordMessage && (
+                                    <p className="mt-2 text-sm text-success">{passwordMessage}</p>
+                                )}
                             </div>
-
-                            <div className="flex flex-col gap-2">
-                                <Label htmlFor="new-password">New password</Label>
-                                <Input
-                                    id="new-password"
-                                    type="password"
-                                    value={newPassword}
-                                    onChange={(e) => setNewPassword(e.target.value)}
-                                    autoComplete="new-password"
-                                    required
-                                />
-                                <PasswordChecklist password={newPassword} />
-                            </div>
-
-                            {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
-                            {passwordMessage && <p className="text-sm text-success">{passwordMessage}</p>}
-                        </CardContent>
-
-                        <CardFooter className="mt-6">
-                            <Button type="submit" disabled={savingPassword}>
-                                {savingPassword ? "Changing..." : "Change password"}
+                            <Button type="button" variant="outline" onClick={openPasswordForm}>
+                                Change password
                             </Button>
-                        </CardFooter>
-                    </form>
+                        </CardContent>
+                    ) : (
+                        /* --- Expanded: the full form --- */
+                        <>
+                            <CardHeader>
+                                <CardTitle className="font-serif text-xl">Change password</CardTitle>
+                                <CardDescription>You'll stay logged in on this device.</CardDescription>
+                            </CardHeader>
+
+                            <form onSubmit={handlePasswordSubmit}>
+                                <CardContent className="flex flex-col gap-4">
+                                    <div className="flex flex-col gap-2">
+                                        <Label htmlFor="current-password">Current password</Label>
+                                        <Input
+                                            id="current-password"
+                                            type="password"
+                                            value={currentPassword}
+                                            onChange={(e) => setCurrentPassword(e.target.value)}
+                                            autoComplete="current-password"
+                                            autoFocus
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col gap-2">
+                                        <Label htmlFor="new-password">New password</Label>
+                                        <Input
+                                            id="new-password"
+                                            type="password"
+                                            value={newPassword}
+                                            onChange={(e) => setNewPassword(e.target.value)}
+                                            autoComplete="new-password"
+                                            required
+                                        />
+                                        <PasswordChecklist password={newPassword} />
+                                    </div>
+
+                                    {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
+                                </CardContent>
+
+                                <CardFooter className="mt-6 flex flex-col items-start gap-3">
+                                    <div className="flex gap-2">
+                                        <Button type="submit" disabled={savingPassword}>
+                                            {savingPassword ? "Changing..." : "Change password"}
+                                        </Button>
+                                        <Button type="button" variant="ghost" onClick={closePasswordForm}>
+                                            Cancel
+                                        </Button>
+                                    </div>
+
+                                    {resetLinkSent ? (
+                                        <p className="text-sm text-success">
+                                            Reset link sent to {user.email}. Check your inbox.
+                                        </p>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={handleSendResetLink}
+                                            className="text-sm text-primary hover:underline"
+                                        >
+                                            Forgot your current password? Email me a reset link
+                                        </button>
+                                    )}
+                                </CardFooter>
+                            </form>
+                        </>
+                    )}
                 </Card>
             )}
         </div>
