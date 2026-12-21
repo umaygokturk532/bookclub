@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" alt="Highlight Club logo" width="120" />
+  <img src="docs/app_logo.svg" alt="Highlight Club logo" width="120" />
 </p>
 
 <h1 align="center">Highlight Club</h1>
