@@ -1,26 +1,28 @@
-import { BookMarked, BookOpen, CircleCheck, Target, Users } from "lucide-react";
+import { Target, Users } from "lucide-react";
+import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import EmptyState from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
+import { sampleFinished, sampleReading, sampleToRead } from "@/lib/sample-data";
+
+// Sample books only show on your computer. The live site gets empty shelves.
+const showSamples = import.meta.env.DEV;
 
 const shelves = [
     {
         name: "To be read",
-        icon: BookMarked,
-        title: "Nothing here yet",
-        description: "Books you want to read next will wait here.",
+        books: showSamples ? sampleToRead : [],
+        emptyMessage: "Books you want to read next will wait here.",
     },
     {
         name: "Reading now",
-        icon: BookOpen,
-        title: "No book in progress",
-        description: "Books you start will show up here.",
+        books: showSamples ? sampleReading : [],
+        emptyMessage: "Books you start will show up here.",
     },
     {
         name: "Finished",
-        icon: CircleCheck,
-        title: "No finished books yet",
-        description: "Every book you finish gets a place here.",
+        books: showSamples ? sampleFinished : [],
+        emptyMessage: "Every book you finish gets a place here.",
     },
 ];
 
@@ -54,16 +56,14 @@ function DashboardPage() {
                 title="My bookshelves"
                 action={<Button size="lg" variant="outline" disabled>Add a book</Button>}
             >
-                <div className="grid gap-7 md:grid-cols-3">
+                <div className="grid items-start gap-7 sm:grid-cols-2 lg:grid-cols-3">
                     {shelves.map((shelf) => (
-                        <div key={shelf.name}>
-                            <h3 className="mb-3 font-serif text-lg font-semibold">{shelf.name}</h3>
-                            <EmptyState
-                                icon={shelf.icon}
-                                title={shelf.title}
-                                description={shelf.description}
-                            />
-                        </div>
+                        <Bookcase
+                            key={shelf.name}
+                            name={shelf.name}
+                            books={shelf.books}
+                            emptyMessage={shelf.emptyMessage}
+                        />
                     ))}
                 </div>
             </DashboardSection>

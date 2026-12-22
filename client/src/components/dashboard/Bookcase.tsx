@@ -1,0 +1,91 @@
+import type { ShelfBook } from "@/types/book";
+import { getBookStyle } from "@/components/dashboard/book-style";
+import BookOnShelf from "@/components/dashboard/BookOnShelf";
+import "./bookcase.css";
+
+const SHELF_WIDTH = 100;
+const MIN_SHELVES = 2;
+
+interface Shelf {
+    books: ShelfBook[];
+    usedWidth: number;
+}
+
+// Put books on a shelf until the next one doesn't fit, then start a new shelf
+function fillShelves(books: ShelfBook[]) {
+    const shelves: Shelf[] = [{ books: [], usedWidth: 0 }];
+
+    for (const book of books) {
+        const { thickness } = getBookStyle(book);
+        let shelf = shelves[shelves.length - 1];
+
+        if (shelf.usedWidth + thickness > SHELF_WIDTH) {
+            shelf = { books: [], usedWidth: 0 };
+            shelves.push(shelf);
+        }
+        shelf.books.push(book);
+        shelf.usedWidth += thickness;
+    }
+
+    while (shelves.length < MIN_SHELVES) {
+        shelves.push({ books: [], usedWidth: 0 });
+    }
+    return shelves;
+}
+
+// The last book leans on the others when there's space next to it
+function isLeaning(shelf: Shelf, index: number) {
+    const isLast = index === shelf.books.length - 1;
+    return isLast && shelf.books.length >= 3 && shelf.usedWidth < 85;
+}
+
+interface BookcaseProps {
+    name: string;
+    books: ShelfBook[];
+    emptyMessage: string;
+}
+
+function Bookcase({ name, books, emptyMessage }: BookcaseProps) {
+    return (
+        <div>
+            <h3 className="mb-3 font-serif text-lg font-semibold">
+                {name}{" "}
+                <span className="font-sans text-sm font-medium text-muted-foreground">
+                    {books.length}
+                </span>
+            </h3>
+
+            <div className="bookcase isolate">
+                <div className="bookcase-top" />
+                <div className="bookcase-body">
+                    {fillShelves(books).map((shelf, shelfIndex) => (
+                        <div key={shelfIndex} className="bookcase-row">
+                            <div className="bookcase-books">
+                                {shelf.books.map((book, index) => (
+                                    <BookOnShelf
+                                        key={book.id}
+                                        book={book}
+                                        leaning={isLeaning(shelf, index)}
+                                    />
+                                ))}
+                            </div>
+                            <div className="bookcase-shelf" />
+                            <div className="bookcase-edge" />
+
+                            {books.length === 0 && shelfIndex === 0 && (
+                                <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
+                                    <p className="-rotate-2 rounded-sm bg-card px-4 py-3 text-center text-sm text-card-foreground shadow-md">
+                                        {emptyMessage}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    ))}
+                </div>
+                <div className="bookcase-base" />
+            </div>
+        </div>
+    );
+}
+
+export default Bookcase;
