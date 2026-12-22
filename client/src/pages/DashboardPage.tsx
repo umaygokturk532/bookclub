@@ -1,15 +1,23 @@
-import { Target, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import EmptyState from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
-import { sampleClubs, sampleFinished, sampleReading, sampleToRead } from "@/lib/sample-data";
 import AddClubCard from "@/components/dashboard/AddClubCard";
 import ClubCard from "@/components/dashboard/ClubCard";
+import ReadingGoal from "@/components/dashboard/ReadingGoal";
+import {
+    sampleClubs,
+    sampleFinished,
+    sampleGoals,
+    sampleReading,
+    sampleToRead,
+} from "@/lib/sample-data";
 
 // Sample books only show on your computer. The live site gets empty shelves.
 const showSamples = import.meta.env.DEV;
 const clubs = showSamples ? sampleClubs : [];
+const goals = showSamples ? sampleGoals : null;
 
 const shelves = [
     {
@@ -54,15 +62,7 @@ function DashboardPage() {
                 )}
             </DashboardSection>
 
-            <DashboardSection title="Reading goal">
-                <EmptyState
-                    icon={Target}
-                    title="Set your first reading goal"
-                    description="Choose how many pages or books you want to read each week, month, or year."
-                >
-                    <Button size="lg" disabled>Set a goal</Button>
-                </EmptyState>
-            </DashboardSection>
+            <ReadingGoal goals={goals} />
 
             <DashboardSection
                 title="My bookshelves"
