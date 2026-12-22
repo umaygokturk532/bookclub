@@ -40,7 +40,7 @@
     --font-sans: DM Sans, ui-sans-serif, sans-serif, system-ui;
     --font-serif: Lora, serif;
     --font-mono: JetBrains Mono, ui-monospace, monospace;
-    --radius: 0.25rem;
+    --radius: 0.75rem;
     --shadow-x: 2px;
     --shadow-y: 3px;
     --shadow-blur: 5px;
@@ -96,7 +96,7 @@
     --font-sans: DM Sans, ui-sans-serif, sans-serif, system-ui;
     --font-serif: Lora, serif;
     --font-mono: JetBrains Mono, ui-monospace, monospace;
-    --radius: 0.25rem;
+    --radius: 0.75rem;
     --shadow-x: 2px;
     --shadow-y: 3px;
     --shadow-blur: 5px;
