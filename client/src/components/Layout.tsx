@@ -9,7 +9,7 @@ function Layout() {
                 <Outlet />
             </main>
             <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">
-                © {new Date().getFullYear()} Bookclub · Read together.
+                © {new Date().getFullYear()} Highlight Club · Read & Annotate together.
             </footer>
         </div>
     );

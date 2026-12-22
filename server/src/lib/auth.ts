@@ -23,12 +23,12 @@ export const auth = betterAuth({
             waitUntil(
                 sendEmail({
                     to: user.email,
-                    subject: "Reset your bookclub password",
-                    text: `Someone asked to reset your bookclub password. If it was you, open this link within 1 hour: ${url}\n\nIf it wasn't you, you can ignore this email.`,
+                    subject: "Reset your Highlight Club password",
+                    text: `Someone asked to reset your Highlight Club password. If it was you, open this link within 1 hour: ${url}\n\nIf it wasn't you, you can ignore this email.`,
                     html: `
             <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
               <h2>Reset your password</h2>
-              <p>Someone asked to reset your bookclub password. If it was you, click the button below. The link works for 1 hour.</p>
+              <p>Someone asked to reset your Highlight Club password. If it was you, click the button below. The link works for 1 hour.</p>
               <p>
                 <a href="${url}" style="display: inline-block; padding: 12px 20px; background: #8b6b47; color: #ffffff; text-decoration: none; border-radius: 6px;">
                   Reset password

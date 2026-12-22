@@ -2,7 +2,7 @@ import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
-const FROM = "bookclub <onboarding@resend.dev>";
+const FROM = "Highlight Club <onboarding@resend.dev>";
 
 interface EmailOptions {
     to: string;

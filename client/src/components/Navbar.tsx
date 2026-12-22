@@ -16,8 +16,12 @@ function Navbar() {
     return (
         <header className="border-b border-border bg-card">
             <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-                <Link to={session ? "/dashboard" : "/"} className="font-serif text-xl font-bold">
-                    📚 Bookclub
+                <Link
+                    to={session ? "/dashboard" : "/"}
+                    className="flex items-center gap-2 font-serif text-xl font-bold"
+                >
+                    <img src="/app_logo.svg" alt="" className="h-8 w-8" />
+                    Highlight Club
                 </Link>
 
                 <div className="flex items-center gap-2">
@@ -33,16 +37,11 @@ function Navbar() {
                             </Link>
                             <Link
                                 to="/profile"
-                                className="rounded-lg px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground"
+                                className="flex rounded-full ring-offset-2 ring-offset-card hover:ring-2 hover:ring-ring"
+                                aria-label="Your profile"
+                                title={session.user.name}
                             >
-                                <Link
-                                    to="/profile"
-                                    className="flex rounded-full ring-offset-2 ring-offset-card hover:ring-2 hover:ring-ring"
-                                    aria-label="Your profile"
-                                    title={session.user.name}
-                                >
-                                    <UserAvatar name={session.user.name} image={session.user.image} />
-                                </Link>
+                                <UserAvatar name={session.user.name} image={session.user.image} />
                             </Link>
                             <Button variant="outline" size="sm" onClick={handleLogout}>
                                 Log out
