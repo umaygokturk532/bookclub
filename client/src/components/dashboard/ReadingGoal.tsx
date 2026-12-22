@@ -47,7 +47,7 @@ function ReadingGoal({ goals }: ReadingGoalProps) {
         <DashboardSection
             title="Reading goal"
             action={
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2 sm:gap-3">
                     <ToggleGroup label="Count" options={units} value={unit} onChange={setUnit} />
                     <ToggleGroup
                         label="Period"

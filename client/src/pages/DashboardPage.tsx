@@ -13,6 +13,7 @@ import {
     sampleReading,
     sampleToRead,
 } from "@/lib/sample-data";
+import SwipeRow from "@/components/dashboard/SwipeRow";
 
 // Sample books only show on your computer. The live site gets empty shelves.
 const showSamples = import.meta.env.DEV;
@@ -39,17 +40,17 @@ const shelves = [
 
 function DashboardPage() {
     return (
-        <div className="mx-auto flex max-w-6xl flex-col gap-14 px-6 py-10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-14 px-6 pt-10 pb-24">
             <h1 className="sr-only">Dashboard</h1>
 
             <DashboardSection title="Your book clubs">
                 {clubs.length > 0 ? (
-                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                    <SwipeRow className="lg:grid-cols-4">
                         {clubs.map((club) => (
                             <ClubCard key={club.id} club={club} />
                         ))}
                         <AddClubCard />
-                    </div>
+                    </SwipeRow>
                 ) : (
                     <EmptyState
                         icon={Users}
@@ -68,7 +69,7 @@ function DashboardPage() {
                 title="My bookshelves"
                 action={<Button size="lg" variant="outline" disabled>Add a book</Button>}
             >
-                <div className="grid items-start gap-7 sm:grid-cols-2 lg:grid-cols-3">
+                <SwipeRow className="items-start lg:grid-cols-3 lg:gap-7">
                     {shelves.map((shelf) => (
                         <Bookcase
                             key={shelf.name}
@@ -77,7 +78,7 @@ function DashboardPage() {
                             emptyMessage={shelf.emptyMessage}
                         />
                     ))}
-                </div>
+                </SwipeRow>
             </DashboardSection>
         </div>
     );

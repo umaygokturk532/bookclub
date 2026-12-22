@@ -14,8 +14,8 @@ function ToggleGroup<T extends string>({ label, options, value, onChange }: Togg
                     type="button"
                     aria-pressed={option === value}
                     onClick={() => onChange(option)}
-                    className={`cursor-pointer rounded-lg px-3.5 py-2 text-sm font-semibold capitalize ${option === value
-                        ? "bg-card text-card-foreground shadow-sm"
+                    className={`cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold capitalize sm:px-3.5 ${option === value
+                        ? "bg-card text-card-foreground shadow-sm dark:bg-primary dark:text-primary-foreground"
                         : "text-secondary-foreground hover:bg-card/50"
                         }`}
                 >
