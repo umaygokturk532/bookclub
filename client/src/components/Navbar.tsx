@@ -18,10 +18,26 @@ function Navbar() {
             <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
                 <Link
                     to={session ? "/dashboard" : "/"}
-                    className="flex items-center gap-2 font-serif text-xl font-bold"
+                    className="shrink-0"
+                    aria-label="Highlight Club"
                 >
-                    <img src="/app_logo.svg" alt="" className="h-8 w-8" />
-                    Highlight Club
+                    {/* Phones: only the app logo */}
+                    <img src="/app_logo.svg" alt="" className="h-9 w-9 sm:hidden" />
+                    {/* Bigger screens: the full logo, one for each theme */}
+                    <img
+                        src="/navbar_logo.svg"
+                        alt=""
+                        width={467}
+                        height={72}
+                        className="hidden h-9 w-auto sm:block dark:hidden"
+                    />
+                    <img
+                        src="/navbar_logo_dark.svg"
+                        alt=""
+                        width={467}
+                        height={72}
+                        className="hidden h-9 w-auto sm:dark:block"
+                    />
                 </Link>
 
                 <div className="flex items-center gap-2">
