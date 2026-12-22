@@ -4,6 +4,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { booksRouter } from "./routes/books.js";
+import { clubsRouter } from "./routes/clubs.js";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -24,6 +25,8 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 // Feature routers
 app.use("/api/books", booksRouter);
+
+app.use("/api/clubs", clubsRouter);
 
 // Error handler: catches any error thrown in a route (must be LAST)
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
