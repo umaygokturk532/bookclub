@@ -1,7 +1,7 @@
 interface UserAvatarProps {
     name: string;
     image?: string | null;
-    size?: "sm" | "lg";
+    size?: "xs" | "sm" | "lg";
 }
 
 function getInitials(name: string) {
@@ -15,6 +15,7 @@ function getInitials(name: string) {
 }
 
 const sizeClasses = {
+    xs: "h-7 w-7 text-[11px]",
     sm: "h-9 w-9 text-sm",
     lg: "h-16 w-16 text-xl",
 };

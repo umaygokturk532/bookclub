@@ -3,10 +3,13 @@ import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import EmptyState from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
-import { sampleFinished, sampleReading, sampleToRead } from "@/lib/sample-data";
+import { sampleClubs, sampleFinished, sampleReading, sampleToRead } from "@/lib/sample-data";
+import AddClubCard from "@/components/dashboard/AddClubCard";
+import ClubCard from "@/components/dashboard/ClubCard";
 
 // Sample books only show on your computer. The live site gets empty shelves.
 const showSamples = import.meta.env.DEV;
+const clubs = showSamples ? sampleClubs : [];
 
 const shelves = [
     {
@@ -32,14 +35,23 @@ function DashboardPage() {
             <h1 className="sr-only">Dashboard</h1>
 
             <DashboardSection title="Your book clubs">
-                <EmptyState
-                    icon={Users}
-                    title="You're not in a book club yet"
-                    description="Start your own club, or join a friend's with an invite code."
-                >
-                    <Button size="lg" disabled>Add a book club</Button>
-                    <Button size="lg" variant="outline" disabled>Join with an invite code</Button>
-                </EmptyState>
+                {clubs.length > 0 ? (
+                    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {clubs.map((club) => (
+                            <ClubCard key={club.id} club={club} />
+                        ))}
+                        <AddClubCard />
+                    </div>
+                ) : (
+                    <EmptyState
+                        icon={Users}
+                        title="You're not in a book club yet"
+                        description="Start your own club, or join a friend's with an invite code."
+                    >
+                        <Button size="lg" disabled>Add a book club</Button>
+                        <Button size="lg" variant="outline" disabled>Join with an invite code</Button>
+                    </EmptyState>
+                )}
             </DashboardSection>
 
             <DashboardSection title="Reading goal">

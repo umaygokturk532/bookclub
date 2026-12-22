@@ -1,0 +1,26 @@
+import type { ShelfBook } from "@/types/book";
+
+export interface ClubMember {
+    id: string;
+    name: string;
+    image: string | null;
+}
+
+// The one line shown on a card: a favourite highlight or the last comment
+export interface ClubLine {
+    type: "highlight" | "comment";
+    text: string;
+    memberName: string;
+}
+
+export interface ClubSummary {
+    id: string;
+    name: string;
+    // Every book the club is reading, the most recently active one first
+    currentBooks: ShelfBook[];
+    // Where you are in the first book, for example "chapter 20 of 24"
+    yourPlace: string | null;
+    line: ClubLine | null;
+    members: ClubMember[];
+    nextMeeting: string | null;
+}
