@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bookclub-zug3.vercel.app"><strong>Live demo</strong></a>
+  <a href="https://bookclub-rosy-gamma.vercel.app"><strong>Live demo</strong></a>
 </p>
 
 ---

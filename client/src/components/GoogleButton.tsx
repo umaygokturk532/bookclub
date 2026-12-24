@@ -2,10 +2,24 @@ import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import googleLogo from "@/assets/google-g.svg";
+import { useSearchParams } from "react-router";
+
+// Failed Google sign-ins come back to /login?error=...
+function getGoogleErrorMessage(code: string | null) {
+    if (!code) return "";
+    if (code === "account_not_linked") {
+        return "You already have an account with this email. Log in with your password instead.";
+    }
+    if (code === "access_denied") {
+        return "Google sign-in was cancelled.";
+    }
+    return "Google sign-in didn't work. Please try again.";
+}
 
 function GoogleButton() {
+    const [searchParams] = useSearchParams();
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useState(() => getGoogleErrorMessage(searchParams.get("error")));
 
     async function handleClick() {
         setError("");
