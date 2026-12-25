@@ -111,3 +111,41 @@ clubsRouter.post("/join", async (req, res) => {
 
     res.status(201).json(club);
 });
+
+// GET /api/clubs/:id — one club, only for its members
+clubsRouter.get("/:id", async (req, res) => {
+    const club = await prisma.club.findFirst({
+        where: {
+            id: req.params.id,
+            memberships: { some: { userId: req.user!.id } },
+        },
+        select: {
+            id: true,
+            name: true,
+            description: true,
+            inviteCode: true,
+            memberships: {
+                orderBy: { joinedAt: "asc" },
+                select: {
+                    role: true,
+                    user: { select: { id: true, name: true, image: true } },
+                },
+            },
+        },
+    });
+
+    // The same answer if the club doesn't exist or you're not in it,
+    // so nobody can find out which clubs exist
+    if (!club) {
+        res.status(404).json({ error: "We couldn't find this club, or you're not in it." });
+        return;
+    }
+
+    res.json({
+        id: club.id,
+        name: club.name,
+        description: club.description,
+        inviteCode: club.inviteCode,
+        members: club.memberships.map(({ role, user }) => ({ ...user, role })),
+    });
+});

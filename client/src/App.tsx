@@ -10,6 +10,7 @@ import ProfilePage from "@/pages/ProfilePage";
 import NotFoundPage from "@/pages/NotFoundPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/ResetPasswordPage";
+import ClubPage from "@/pages/ClubPage";
 
 function App() {
   return (
@@ -30,6 +31,7 @@ function App() {
         {/* Only for logged-IN users */}
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/clubs/:id" element={<ClubPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
 

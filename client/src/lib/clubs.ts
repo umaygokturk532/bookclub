@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api";
-import type { ClubMember, ClubSummary } from "@/types/club";
+import type { ClubDetails, ClubMember, ClubSummary } from "@/types/club";
 
 // What the server sends for each club right now
 interface ClubResponse {
@@ -26,6 +26,10 @@ export async function getClubs(): Promise<ClubSummary[]> {
         line: null,
         nextMeeting: null,
     }));
+}
+
+export function getClub(id: string) {
+    return apiRequest<ClubDetails>(`/clubs/${id}`);
 }
 
 export function createClub(name: string, description: string) {

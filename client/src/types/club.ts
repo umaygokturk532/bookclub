@@ -25,3 +25,14 @@ export interface ClubSummary {
     members: ClubMember[];
     nextMeeting: string | null;
 }
+
+export type ClubRole = "OWNER" | "MEMBER";
+
+// Everything the club page needs
+export interface ClubDetails {
+    id: string;
+    name: string;
+    description: string | null;
+    inviteCode: string;
+    members: (ClubMember & { role: ClubRole })[];
+}
