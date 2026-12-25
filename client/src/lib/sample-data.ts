@@ -1,5 +1,4 @@
 import type { ShelfBook } from "@/types/book";
-import type { ClubMember, ClubSummary } from "@/types/club";
 import type { ReadingGoals } from "@/types/goal";
 
 // Temporary books so we can see the design. We'll delete this file later.
@@ -48,57 +47,9 @@ export const sampleFinished = [
     sampleBook("The Strange Case of Dr Jekyll and Mr Hyde", "Robert Louis Stevenson", 144, null),
 ];
 
-function sampleMember(name: string): ClubMember {
-    return { id: name, name, image: null };
-}
 
-// A date a few days from today, so the meetings are never in the past
-function daysFromNow(days: number) {
-    const date = new Date();
-    date.setDate(date.getDate() + days);
-    return date.toISOString();
-}
 
-export const sampleClubs: ClubSummary[] = [
-    {
-        id: "sunday-pages",
-        name: "Sunday Pages",
-        currentBooks: [
-            sampleBook("Frankenstein", "Mary Shelley", 240, 12356249),
-            sampleBook("Dubliners", "James Joyce", 240, 8216412),
-        ],
-        yourPlace: "chapter 20 of 24",
-        line: {
-            type: "highlight",
-            text: "Beware; for I am fearless, and therefore powerful.",
-            memberName: "Maya",
-        },
-        members: ["Maya", "Leo", "Zehra", "Ada", "Noor", "Sam"].map(sampleMember),
-        nextMeeting: daysFromNow(5),
-    },
-    {
-        id: "the-night-shift",
-        name: "The Night Shift",
-        currentBooks: [sampleBook("Dracula", "Bram Stoker", 384, 12216503)],
-        yourPlace: "chapter 3 of 27",
-        line: {
-            type: "comment",
-            text: "Is nobody else worried about those locked doors?",
-            memberName: "Leo",
-        },
-        members: ["Leo", "Ada", "Zehra"].map(sampleMember),
-        nextMeeting: daysFromNow(2),
-    },
-    {
-        id: "classics-and-coffee",
-        name: "Classics and Coffee",
-        currentBooks: [],
-        yourPlace: null,
-        line: null,
-        members: ["Ada", "Zehra"].map(sampleMember),
-        nextMeeting: null,
-    },
-];
+
 
 export const sampleGoals: ReadingGoals = {
     pages: {

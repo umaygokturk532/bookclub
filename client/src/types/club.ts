@@ -16,6 +16,7 @@ export interface ClubLine {
 export interface ClubSummary {
     id: string;
     name: string;
+    description: string | null;
     // Every book the club is reading, the most recently active one first
     currentBooks: ShelfBook[];
     // Where you are in the first book, for example "chapter 20 of 24"

@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react";
+import { Users } from "lucide-react";
+import CreateClubModal from "@/components/clubs/CreateClubModal";
+import AddClubCard from "@/components/dashboard/AddClubCard";
+import ClubCard from "@/components/dashboard/ClubCard";
+import DashboardSection from "@/components/dashboard/DashboardSection";
+import EmptyState from "@/components/dashboard/EmptyState";
+import SwipeRow from "@/components/dashboard/SwipeRow";
+import { Button } from "@/components/ui/button";
+import { getClubs } from "@/lib/clubs";
+import type { ClubSummary } from "@/types/club";
+
+function ClubsSection() {
+    // null means we're still waiting for the server
+    const [clubs, setClubs] = useState<ClubSummary[] | null>(null);
+    const [hasError, setHasError] = useState(false);
+    const [isCreating, setIsCreating] = useState(false);
+
+    // Changing this number makes the effect below run again
+    const [reloadCount, setReloadCount] = useState(0);
+
+    useEffect(() => {
+        getClubs()
+            .then((data) => {
+                setClubs(data);
+                setHasError(false);
+            })
+            .catch(() => setHasError(true));
+    }, [reloadCount]);
+
+    function reloadClubs() {
+        setReloadCount((count) => count + 1);
+    }
+
+    function renderClubs() {
+        if (hasError) {
+            return (
+                <div className="rounded-xl border border-border bg-card p-6 text-center">
+                    <p className="mb-4">We couldn't load your book clubs.</p>
+                    <Button size="lg" variant="outline" onClick={reloadClubs}>Try again</Button>
+                </div>
+            );
+        }
+
+        if (!clubs) {
+            return <div className="h-52 animate-pulse rounded-xl bg-secondary/60" aria-label="Loading" />;
+        }
+
+        if (clubs.length === 0) {
+            return (
+                <EmptyState
+                    icon={Users}
+                    title="You're not in a book club yet"
+                    description="Start your own club, or join a friend's with an invite code."
+                >
+                    <Button size="lg" onClick={() => setIsCreating(true)}>Add a book club</Button>
+                    <Button size="lg" variant="outline" disabled>Join with an invite code</Button>
+                </EmptyState>
+            );
+        }
+
+        return (
+            <SwipeRow className="lg:grid-cols-4">
+                {clubs.map((club) => (
+                    <ClubCard key={club.id} club={club} />
+                ))}
+                <AddClubCard onAdd={() => setIsCreating(true)} />
+            </SwipeRow>
+        );
+    }
+
+    return (
+        <DashboardSection title="Your book clubs">
+            {renderClubs()}
+            {isCreating && (
+                <CreateClubModal onClose={() => setIsCreating(false)} onCreated={reloadClubs} />
+            )}
+        </DashboardSection>
+    );
+}
+
+export default ClubsSection;

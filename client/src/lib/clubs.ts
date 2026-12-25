@@ -1,0 +1,27 @@
+import { apiRequest } from "@/lib/api";
+import type { ClubMember, ClubSummary } from "@/types/club";
+
+// What the server sends for each club right now
+interface ClubResponse {
+    id: string;
+    name: string;
+    description: string | null;
+    members: ClubMember[];
+}
+
+export async function getClubs(): Promise<ClubSummary[]> {
+    const clubs = await apiRequest<ClubResponse[]>("/clubs");
+
+    return clubs.map((club) => ({
+        ...club,
+        // The server doesn't have these yet. We'll remove each line when we build its feature
+        currentBooks: [],
+        yourPlace: null,
+        line: null,
+        nextMeeting: null,
+    }));
+}
+
+export function createClub(name: string, description: string) {
+    return apiRequest("/clubs", "POST", { name, description });
+}
