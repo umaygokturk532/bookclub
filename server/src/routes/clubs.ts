@@ -1,5 +1,7 @@
+import { fromNodeHeaders } from "better-auth/node";
 import { Router } from "express";
-import { createInviteCode } from "../lib/invite-code.js";
+import { auth } from "../lib/auth.js";
+import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 
@@ -28,7 +30,36 @@ function readClub(body: any) {
 
 export const clubsRouter = Router();
 
-// Every club route needs a logged-in user
+// GET /api/clubs/invite/:code — what an invite link shows. Works without logging in
+clubsRouter.get("/invite/:code", async (req, res) => {
+    const club = await prisma.club.findUnique({
+        where: { inviteCode: cleanInviteCode(req.params.code) },
+        select: {
+            id: true,
+            name: true,
+            description: true,
+            memberships: { select: { userId: true } },
+        },
+    });
+
+    if (!club) {
+        res.status(404).json({ error: "This invite link doesn't work anymore." });
+        return;
+    }
+
+    // Is this person logged in, and already in the club?
+    const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+
+    res.json({
+        clubId: club.id,
+        name: club.name,
+        description: club.description,
+        memberCount: club.memberships.length,
+        isMember: club.memberships.some(({ userId }) => userId === session?.user.id),
+    });
+});
+
+// Every route below this line needs a logged-in user
 clubsRouter.use(requireAuth);
 
 // GET /api/clubs — the clubs you are in
@@ -90,11 +121,8 @@ clubsRouter.post("/join", async (req, res) => {
         return;
     }
 
-    // So "nhmj hh4h" works too
-    const inviteCode = code.replace(/[\s-]/g, "").toUpperCase();
-
     const club = await prisma.club.findUnique({
-        where: { inviteCode },
+        where: { inviteCode: cleanInviteCode(code) },
         select: { id: true, name: true },
     });
 

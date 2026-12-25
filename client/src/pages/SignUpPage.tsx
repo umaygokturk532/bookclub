@@ -15,9 +15,11 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { useReturnPath } from "@/lib/use-return-path";
 
 function SignUpPage() {
     const navigate = useNavigate();
+    const from = useReturnPath();
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
@@ -43,7 +45,7 @@ function SignUpPage() {
             return;
         }
 
-        navigate("/dashboard");
+        navigate(from, { replace: true });
     }
 
     return (
@@ -110,7 +112,7 @@ function SignUpPage() {
 
                         <p className="text-sm text-muted-foreground">
                             Already have an account?{" "}
-                            <Link to="/login" className="font-medium text-primary hover:underline">
+                            <Link to="/login" state={{ from }} className="font-medium text-primary hover:underline">
                                 Log in
                             </Link>
                         </p>

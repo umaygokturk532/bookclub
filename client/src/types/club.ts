@@ -36,3 +36,12 @@ export interface ClubDetails {
     inviteCode: string;
     members: (ClubMember & { role: ClubRole })[];
 }
+
+// What you see when you open an invite link
+export interface ClubInvite {
+    clubId: string;
+    name: string;
+    description: string | null;
+    memberCount: number;
+    isMember: boolean;
+}

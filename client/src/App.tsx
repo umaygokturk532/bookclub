@@ -11,6 +11,7 @@ import NotFoundPage from "@/pages/NotFoundPage";
 import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import ClubPage from "@/pages/ClubPage";
+import JoinPage from "@/pages/JoinPage";
 
 function App() {
   return (
@@ -27,6 +28,7 @@ function App() {
 
         {/* Public: works whether logged in or not */}
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/join/:code" element={<JoinPage />} />
 
         {/* Only for logged-IN users */}
         <Route element={<ProtectedRoute />}>

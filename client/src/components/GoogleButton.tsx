@@ -3,6 +3,7 @@ import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import googleLogo from "@/assets/google-g.svg";
 import { useSearchParams } from "react-router";
+import { useReturnPath } from "@/lib/use-return-path";
 
 // Failed Google sign-ins come back to /login?error=...
 function getGoogleErrorMessage(code: string | null) {
@@ -18,6 +19,8 @@ function getGoogleErrorMessage(code: string | null) {
 
 function GoogleButton() {
     const [searchParams] = useSearchParams();
+    const from = useReturnPath();
+
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(() => getGoogleErrorMessage(searchParams.get("error")));
 
@@ -27,7 +30,7 @@ function GoogleButton() {
 
         const { error } = await authClient.signIn.social({
             provider: "google",
-            callbackURL: `${window.location.origin}/dashboard`,
+            callbackURL: `${window.location.origin}${from}`,
             errorCallbackURL: `${window.location.origin}/login`,
         });
 

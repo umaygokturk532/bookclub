@@ -13,11 +13,11 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
+import { useReturnPath } from "@/lib/use-return-path";
 
 function LoginPage() {
     const navigate = useNavigate();
-    const location = useLocation();
-    const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+    const from = useReturnPath();
 
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
@@ -97,7 +97,7 @@ function LoginPage() {
 
                         <p className="text-sm text-muted-foreground">
                             Don't have an account?{" "}
-                            <Link to="/signup" className="font-medium text-primary hover:underline">
+                            <Link to="/signup" state={{ from }} className="font-medium text-primary hover:underline">
                                 Sign up
                             </Link>
                         </p>

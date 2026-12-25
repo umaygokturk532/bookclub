@@ -11,3 +11,8 @@ export function createInviteCode() {
     }
     return code;
 }
+
+// So "nhmj hh4h" and "NHMJ-HH4H" work too
+export function cleanInviteCode(code: string) {
+    return code.replace(/[\s-]/g, "").toUpperCase();
+}
