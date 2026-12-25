@@ -1,4 +1,4 @@
-import BookshelvesSection from "@/components/dashboard/BookShelvesSection";
+import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import ClubsSection from "@/components/dashboard/ClubsSection";
 import ReadingGoal from "@/components/dashboard/ReadingGoal";
 import { sampleGoals } from "@/lib/sample-data";
