@@ -10,12 +10,34 @@ datasource db {
 }
 
 model Book {
-  id         String   @id @default(cuid())
+  id         String     @id @default(cuid())
   title      String
   author     String
   coverUrl   String?
-  externalId String?  @unique
-  createdAt  DateTime @default(now())
+  externalId String?    @unique // The book's ID on Open Library
+  pageCount  Int?
+  createdAt  DateTime   @default(now())
+  shelves    UserBook[]
+}
+
+enum Shelf {
+  TO_READ
+  READING
+  FINISHED
+}
+
+// A book on someone's personal bookshelf
+model UserBook {
+  id      String   @id @default(cuid())
+  shelf   Shelf
+  addedAt DateTime @default(now())
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId  String
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([bookId])
 }
 
 model User {
@@ -29,6 +51,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   memberships   Membership[]
+  books         UserBook[]
 
   @@unique([email])
   @@map("user")

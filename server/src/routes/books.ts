@@ -1,24 +1,25 @@
 import { Router } from "express";
-import { prisma } from "../lib/prisma.js";
+import { searchBooks } from "../lib/open-library.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 
 export const booksRouter = Router();
 
-// GET /api/books — public
-booksRouter.get("/", async (req, res) => {
-    const books = await prisma.book.findMany({ orderBy: { createdAt: "desc" } });
-    res.json(books);
-});
+// Every book route needs a logged-in user
+booksRouter.use(requireAuth);
 
-// POST /api/books — must be logged in
-booksRouter.post("/", requireAuth, async (req, res) => {
-    const { title, author } = req.body;
+// GET /api/books/search?q=emma — find books on Open Library
+booksRouter.get("/search", async (req, res) => {
+    const { q } = req.query;
 
-    if (!title || !author) {
-        res.status(400).json({ error: "title and author are required" });
+    if (typeof q !== "string" || q.trim() === "") {
+        res.status(400).json({ error: "Type a title or an author first." });
         return;
     }
 
-    const book = await prisma.book.create({ data: { title, author } });
-    res.status(201).json(book);
+    try {
+        res.json(await searchBooks(q.trim()));
+    } catch (err) {
+        console.error(err);
+        res.status(502).json({ error: "Book search isn't working right now. Please try again." });
+    }
 });
