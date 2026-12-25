@@ -9,13 +9,13 @@ import SwipeRow from "@/components/dashboard/SwipeRow";
 import { Button } from "@/components/ui/button";
 import { getClubs } from "@/lib/clubs";
 import type { ClubSummary } from "@/types/club";
+import JoinClubModal from "@/components/clubs/JoinClubModal";
 
 function ClubsSection() {
     // null means we're still waiting for the server
     const [clubs, setClubs] = useState<ClubSummary[] | null>(null);
     const [hasError, setHasError] = useState(false);
-    const [isCreating, setIsCreating] = useState(false);
-
+    const [openModal, setOpenModal] = useState<"create" | "join" | null>(null);
     // Changing this number makes the effect below run again
     const [reloadCount, setReloadCount] = useState(0);
 
@@ -53,8 +53,10 @@ function ClubsSection() {
                     title="You're not in a book club yet"
                     description="Start your own club, or join a friend's with an invite code."
                 >
-                    <Button size="lg" onClick={() => setIsCreating(true)}>Add a book club</Button>
-                    <Button size="lg" variant="outline" disabled>Join with an invite code</Button>
+                    <Button size="lg" onClick={() => setOpenModal("create")}>Add a book club</Button>
+                    <Button size="lg" variant="outline" onClick={() => setOpenModal("join")}>
+                        Join with an invite code
+                    </Button>
                 </EmptyState>
             );
         }
@@ -64,7 +66,10 @@ function ClubsSection() {
                 {clubs.map((club) => (
                     <ClubCard key={club.id} club={club} />
                 ))}
-                <AddClubCard onAdd={() => setIsCreating(true)} />
+                <AddClubCard
+                    onAdd={() => setOpenModal("create")}
+                    onJoin={() => setOpenModal("join")}
+                />
             </SwipeRow>
         );
     }
@@ -72,8 +77,11 @@ function ClubsSection() {
     return (
         <DashboardSection title="Your book clubs">
             {renderClubs()}
-            {isCreating && (
-                <CreateClubModal onClose={() => setIsCreating(false)} onCreated={reloadClubs} />
+            {openModal === "create" && (
+                <CreateClubModal onClose={() => setOpenModal(null)} onCreated={reloadClubs} />
+            )}
+            {openModal === "join" && (
+                <JoinClubModal onClose={() => setOpenModal(null)} onJoined={reloadClubs} />
             )}
         </DashboardSection>
     );

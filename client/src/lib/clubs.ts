@@ -9,6 +9,12 @@ interface ClubResponse {
     members: ClubMember[];
 }
 
+export interface CreatedClub {
+    id: string;
+    name: string;
+    inviteCode: string;
+}
+
 export async function getClubs(): Promise<ClubSummary[]> {
     const clubs = await apiRequest<ClubResponse[]>("/clubs");
 
@@ -23,5 +29,9 @@ export async function getClubs(): Promise<ClubSummary[]> {
 }
 
 export function createClub(name: string, description: string) {
-    return apiRequest("/clubs", "POST", { name, description });
+    return apiRequest<CreatedClub>("/clubs", "POST", { name, description });
+}
+
+export function joinClub(code: string) {
+    return apiRequest("/clubs/join", "POST", { code });
 }

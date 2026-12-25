@@ -75,3 +75,39 @@ clubsRouter.post("/", async (req, res) => {
 
     res.status(201).json(club);
 });
+
+// POST /api/clubs/join — join a club with its invite code
+clubsRouter.post("/join", async (req, res) => {
+    const { code } = req.body ?? {};
+
+    if (typeof code !== "string" || code.trim() === "") {
+        res.status(400).json({ error: "Type the invite code first." });
+        return;
+    }
+
+    // So "nhmj hh4h" works too
+    const inviteCode = code.replace(/[\s-]/g, "").toUpperCase();
+
+    const club = await prisma.club.findUnique({
+        where: { inviteCode },
+        select: { id: true, name: true },
+    });
+
+    if (!club) {
+        res.status(404).json({ error: "We couldn't find a club with this code." });
+        return;
+    }
+
+    // skipDuplicates: if you're already a member, nothing is added and count is 0
+    const { count } = await prisma.membership.createMany({
+        data: { userId: req.user!.id, clubId: club.id },
+        skipDuplicates: true,
+    });
+
+    if (count === 0) {
+        res.status(409).json({ error: `You're already in ${club.name}.` });
+        return;
+    }
+
+    res.status(201).json(club);
+});

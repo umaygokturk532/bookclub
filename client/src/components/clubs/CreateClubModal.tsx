@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createClub } from "@/lib/clubs";
+import InviteCode from "@/components/clubs/InviteCode";
+import { createClub, type CreatedClub } from "@/lib/clubs";
 
 interface CreateClubModalProps {
     onClose: () => void;
@@ -16,6 +17,7 @@ function CreateClubModal({ onClose, onCreated }: CreateClubModalProps) {
     const [description, setDescription] = useState("");
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
+    const [createdClub, setCreatedClub] = useState<CreatedClub | null>(null);
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
@@ -29,13 +31,28 @@ function CreateClubModal({ onClose, onCreated }: CreateClubModalProps) {
         setSaving(true);
 
         try {
-            await createClub(name, description);
+            setCreatedClub(await createClub(name, description));
             onCreated();
-            onClose();
         } catch (err) {
             setError((err as Error).message);
             setSaving(false);
         }
+    }
+
+    // After the club is created, show its invite code instead of the form
+    if (createdClub) {
+        return (
+            <Modal
+                title={`${createdClub.name} is ready!`}
+                description="Send this code to your friends so they can join."
+                onClose={onClose}
+            >
+                <InviteCode code={createdClub.inviteCode} />
+                <div className="mt-5 flex justify-end">
+                    <Button size="lg" onClick={onClose}>Done</Button>
+                </div>
+            </Modal>
+        );
     }
 
     return (
