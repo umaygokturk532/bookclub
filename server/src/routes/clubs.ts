@@ -6,6 +6,26 @@ import { requireAuth } from "../middleware/requireAuth.js";
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 300;
 
+// Checks the name and description. Gives back an error, or the cleaned-up club
+function readClub(body: any) {
+    const { name, description } = body ?? {};
+
+    if (typeof name !== "string" || name.trim() === "") {
+        return { error: "Your club needs a name." };
+    }
+    if (name.trim().length > MAX_NAME_LENGTH) {
+        return { error: `The name can be up to ${MAX_NAME_LENGTH} characters.` };
+    }
+    if (description != null && typeof description !== "string") {
+        return { error: "The description must be text." };
+    }
+    if (description && description.trim().length > MAX_DESCRIPTION_LENGTH) {
+        return { error: `The description can be up to ${MAX_DESCRIPTION_LENGTH} characters.` };
+    }
+
+    return { club: { name: name.trim(), description: description?.trim() || null } };
+}
+
 export const clubsRouter = Router();
 
 // Every club route needs a logged-in user
@@ -41,32 +61,17 @@ clubsRouter.get("/", async (req, res) => {
 });
 
 // POST /api/clubs — create a club and become its owner
+// POST /api/clubs — create a club and become its owner
 clubsRouter.post("/", async (req, res) => {
-    const { name, description } = req.body ?? {};
-
-    if (typeof name !== "string" || name.trim() === "") {
-        res.status(400).json({ error: "Your club needs a name." });
-        return;
-    }
-    if (name.trim().length > MAX_NAME_LENGTH) {
-        res.status(400).json({ error: `The name can be up to ${MAX_NAME_LENGTH} characters.` });
-        return;
-    }
-    if (description != null && typeof description !== "string") {
-        res.status(400).json({ error: "The description must be text." });
-        return;
-    }
-    if (description && description.trim().length > MAX_DESCRIPTION_LENGTH) {
-        res.status(400).json({
-            error: `The description can be up to ${MAX_DESCRIPTION_LENGTH} characters.`,
-        });
+    const result = readClub(req.body);
+    if ("error" in result) {
+        res.status(400).json({ error: result.error });
         return;
     }
 
     const club = await prisma.club.create({
         data: {
-            name: name.trim(),
-            description: description?.trim() || null,
+            ...result.club,
             inviteCode: createInviteCode(),
             // Creates the membership together with the club
             memberships: { create: { userId: req.user!.id, role: "OWNER" } },
@@ -148,4 +153,61 @@ clubsRouter.get("/:id", async (req, res) => {
         inviteCode: club.inviteCode,
         members: club.memberships.map(({ role, user }) => ({ ...user, role })),
     });
+});
+
+// PATCH /api/clubs/:id — change the name and description (owner only)
+clubsRouter.patch("/:id", async (req, res) => {
+    const result = readClub(req.body);
+    if ("error" in result) {
+        res.status(400).json({ error: result.error });
+        return;
+    }
+
+    // Only changes the club if you own it. count is 0 if you don't
+    const { count } = await prisma.club.updateMany({
+        where: {
+            id: req.params.id,
+            memberships: { some: { userId: req.user!.id, role: "OWNER" } },
+        },
+        data: result.club,
+    });
+
+    if (count === 0) {
+        res.status(403).json({ error: "Only the owner can edit this club." });
+        return;
+    }
+
+    res.json(result.club);
+});
+
+// DELETE /api/clubs/:id — delete the club for everyone (owner only)
+clubsRouter.delete("/:id", async (req, res) => {
+    const { count } = await prisma.club.deleteMany({
+        where: {
+            id: req.params.id,
+            memberships: { some: { userId: req.user!.id, role: "OWNER" } },
+        },
+    });
+
+    if (count === 0) {
+        res.status(403).json({ error: "Only the owner can delete this club." });
+        return;
+    }
+
+    res.status(204).end();
+});
+
+// DELETE /api/clubs/:id/members/me — leave a club
+clubsRouter.delete("/:id/members/me", async (req, res) => {
+    // Owners aren't included, because a club always needs an owner
+    const { count } = await prisma.membership.deleteMany({
+        where: { clubId: req.params.id, userId: req.user!.id, role: "MEMBER" },
+    });
+
+    if (count === 0) {
+        res.status(400).json({ error: "You can't leave this club." });
+        return;
+    }
+
+    res.status(204).end();
 });

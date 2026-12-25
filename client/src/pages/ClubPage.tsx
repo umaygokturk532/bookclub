@@ -8,6 +8,7 @@ import EmptyState from "@/components/dashboard/EmptyState";
 import { Button } from "@/components/ui/button";
 import { getClub } from "@/lib/clubs";
 import type { ClubDetails } from "@/types/club";
+import ClubActions from "@/components/clubs/ClubActions";
 
 const cardStyle =
     "rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm";
@@ -45,13 +46,21 @@ function ClubPage() {
 
             {club && (
                 <>
-                    <header className="mt-4 mb-10">
-                        <h1 className="font-serif text-4xl font-bold break-words">{club.name}</h1>
-                        {club.description && (
-                            <p className="mt-3 max-w-2xl whitespace-pre-line text-muted-foreground">
-                                {club.description}
-                            </p>
-                        )}
+                    <header className="mt-4 mb-10 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                            <h1 className="font-serif text-4xl font-bold break-words">
+                                {club.name}
+                            </h1>
+                            {club.description && (
+                                <p className="mt-3 max-w-2xl whitespace-pre-line text-muted-foreground">
+                                    {club.description}
+                                </p>
+                            )}
+                        </div>
+                        <ClubActions
+                            club={club}
+                            onUpdated={(changes) => setClub({ ...club, ...changes })}
+                        />
                     </header>
 
                     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_320px]">

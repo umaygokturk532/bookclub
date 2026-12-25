@@ -39,3 +39,18 @@ export function createClub(name: string, description: string) {
 export function joinClub(code: string) {
     return apiRequest("/clubs/join", "POST", { code });
 }
+
+export function updateClub(id: string, name: string, description: string) {
+    return apiRequest<Pick<ClubDetails, "name" | "description">>(`/clubs/${id}`, "PATCH", {
+        name,
+        description,
+    });
+}
+
+export function deleteClub(id: string) {
+    return apiRequest(`/clubs/${id}`, "DELETE");
+}
+
+export function leaveClub(id: string) {
+    return apiRequest(`/clubs/${id}/members/me`, "DELETE");
+}
