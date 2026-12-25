@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
 import GoogleButton from "@/components/GoogleButton";
 import { Button } from "@/components/ui/button";
