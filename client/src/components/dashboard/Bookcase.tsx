@@ -1,4 +1,4 @@
-import type { ShelfBook } from "@/types/book";
+import type { MyBook, ShelfName } from "@/types/book";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import BookOnShelf from "@/components/dashboard/BookOnShelf";
 import "./bookcase.css";
@@ -7,12 +7,12 @@ const SHELF_WIDTH = 100;
 const MIN_SHELVES = 2;
 
 interface Shelf {
-    books: ShelfBook[];
+    books: MyBook[];
     usedWidth: number;
 }
 
 // Put books on a shelf until the next one doesn't fit, then start a new shelf
-function fillShelves(books: ShelfBook[]) {
+function fillShelves(books: MyBook[]) {
     const shelves: Shelf[] = [{ books: [], usedWidth: 0 }];
 
     for (const book of books) {
@@ -41,11 +41,13 @@ function isLeaning(shelf: Shelf, index: number) {
 
 interface BookcaseProps {
     name: string;
-    books: ShelfBook[];
+    books: MyBook[];
     emptyMessage: string;
+    onMove: (book: MyBook, shelf: ShelfName) => void;
+    onRemove: (book: MyBook) => Promise<void>;
 }
 
-function Bookcase({ name, books, emptyMessage }: BookcaseProps) {
+function Bookcase({ name, books, emptyMessage, onMove, onRemove }: BookcaseProps) {
     return (
         <div>
             <h3 className="mb-3 font-serif text-lg font-semibold">
@@ -66,6 +68,8 @@ function Bookcase({ name, books, emptyMessage }: BookcaseProps) {
                                         key={book.id}
                                         book={book}
                                         leaning={isLeaning(shelf, index)}
+                                        onMove={(newShelf) => onMove(book, newShelf)}
+                                        onRemove={() => onRemove(book)}
                                     />
                                 ))}
                             </div>

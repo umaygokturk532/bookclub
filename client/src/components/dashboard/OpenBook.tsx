@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { ShelfBook } from "@/types/book";
+import ConfirmModal from "@/components/ConfirmModal";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import SpineFace from "@/components/dashboard/SpineFace";
+import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
+import { shelfNames } from "@/lib/books";
+import type { MyBook, ShelfName } from "@/types/book";
 import "./open-book.css";
 
 // Where the book ends up: in the middle, turned so you see the cover and a bit of the spine
@@ -11,17 +14,20 @@ const IN_FRONT =
     "translate(0px, 0px) scale3d(1, 1, 1) rotate(0deg) translateZ(0px) rotateY(24deg)";
 
 interface OpenBookProps {
-    book: ShelfBook;
+    book: MyBook;
     spineRef: RefObject<HTMLButtonElement | null>;
     angle: number;
     onPutBack: () => void;
+    onMove: (shelf: ShelfName) => void;
+    onRemove: () => Promise<void>;
 }
 
-function OpenBook({ book, spineRef, angle, onPutBack }: OpenBookProps) {
+function OpenBook({ book, spineRef, angle, onPutBack, onMove, onRemove }: OpenBookProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const stageRef = useRef<HTMLDivElement>(null);
     const bookRef = useRef<HTMLDivElement>(null);
     const [isClosing, setIsClosing] = useState(false);
+    const [isRemoving, setIsRemoving] = useState(false);
     const { color, thickness, height } = getBookStyle(book);
 
     // Finds the transform that puts the big book exactly over its spine on the shelf.
@@ -88,57 +94,89 @@ function OpenBook({ book, spineRef, angle, onPutBack }: OpenBookProps) {
         dialogRef.current?.close();
     }
 
+    const shelfOptions = Object.keys(shelfNames);
+    const currentShelf = shelfOptions.find((name) => shelfNames[name] === book.shelf)!;
+
+    function handleShelfChange(name: string) {
+        if (name !== currentShelf) onMove(shelfNames[name]);
+    }
+
     return createPortal(
-        <dialog
-            ref={dialogRef}
-            className={isClosing ? "open-book open-book-closing" : "open-book"}
-            aria-label={`${book.title} by ${book.author}`}
-            onCancel={(event) => {
-                // Escape key: play the animation instead of closing right away
-                event.preventDefault();
-                putBack();
-            }}
-            onClose={(event) => {
-                if (!event.currentTarget.open) onPutBack();
-            }}
-            onClick={(event) => {
-                // A click on the dark area around the book
-                if (event.target === event.currentTarget) putBack();
-            }}
-        >
-            <div
-                ref={stageRef}
-                className="open-book-stage"
-                style={{ "--thickness": thickness / height } as CSSProperties}
+        <>
+            <dialog
+                ref={dialogRef}
+                className={isClosing ? "open-book open-book-closing" : "open-book"}
+                aria-label={`${book.title} by ${book.author}`}
+                onCancel={(event) => {
+                    // Escape key: play the animation instead of closing right away
+                    event.preventDefault();
+                    putBack();
+                }}
+                onClose={(event) => {
+                    if (!event.currentTarget.open) onPutBack();
+                }}
+                onClick={(event) => {
+                    // A click on the dark area around the book
+                    if (event.target === event.currentTarget) putBack();
+                }}
             >
-                <div ref={bookRef} className="open-book-3d">
-                    <div className="open-book-spine">
-                        <SpineFace book={book} />
-                    </div>
-                    <div className="open-book-cover" style={{ backgroundColor: color }}>
-                        {book.coverUrl ? (
-                            <img src={book.coverUrl} alt={`Cover of ${book.title}`} />
-                        ) : (
-                            <div className="flex h-full flex-col justify-between p-8 font-serif text-white">
-                                <p className="text-2xl leading-tight font-bold">{book.title}</p>
-                                <p>{book.author}</p>
-                            </div>
-                        )}
+                <div
+                    ref={stageRef}
+                    className="open-book-stage"
+                    style={{ "--thickness": thickness / height } as CSSProperties}
+                >
+                    <div ref={bookRef} className="open-book-3d">
+                        <div className="open-book-spine">
+                            <SpineFace book={book} />
+                        </div>
+                        <div className="open-book-cover" style={{ backgroundColor: color }}>
+                            {book.coverUrl ? (
+                                <img src={book.coverUrl} alt={`Cover of ${book.title}`} />
+                            ) : (
+                                <div className="flex h-full flex-col justify-between p-8 font-serif text-white">
+                                    <p className="text-2xl leading-tight font-bold">{book.title}</p>
+                                    <p>{book.author}</p>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
-            </div>
 
-            <div className="open-book-details">
-                <p className="font-serif text-xl font-semibold">{book.title}</p>
-                <p className="text-sm">
-                    {book.author}
-                    {book.pageCount && ` · ${book.pageCount} pages`}
-                </p>
-                <Button size="lg" variant="secondary" className="mt-4" onClick={putBack}>
-                    Put it back
-                </Button>
-            </div>
-        </dialog>,
+                <div className="open-book-details">
+                    <p className="font-serif text-xl font-semibold">{book.title}</p>
+                    <p className="text-sm">
+                        {book.author}
+                        {book.pageCount && ` · ${book.pageCount} pages`}
+                    </p>
+                    <div className="mt-4 flex justify-center">
+                        <ToggleGroup
+                            label="Move to another shelf"
+                            options={shelfOptions}
+                            value={currentShelf}
+                            onChange={handleShelfChange}
+                        />
+                    </div>
+                    <div className="mt-4 flex justify-center gap-3">
+                        <Button size="lg" variant="secondary" onClick={putBack}>
+                            Put it back
+                        </Button>
+                        <Button size="lg" variant="secondary" onClick={() => setIsRemoving(true)}>
+                            Remove
+                        </Button>
+                    </div>
+                </div>
+            </dialog>
+
+            {isRemoving && (
+                <ConfirmModal
+                    title="Remove this book?"
+                    description={`"${book.title}" will be taken off your shelves. You can add it again later.`}
+                    confirmLabel="Remove"
+                    onConfirm={onRemove}
+                    onClose={() => setIsRemoving(false)}
+                />
+            )}
+        </>,
         document.body
     );
 }

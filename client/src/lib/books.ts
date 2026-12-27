@@ -12,3 +12,18 @@ export function getMyBooks() {
 export function addToShelf(externalId: string, shelf: ShelfName) {
     return apiRequest<{ id: string }>("/shelf", "POST", { externalId, shelf });
 }
+
+export function moveToShelf(bookId: string, shelf: ShelfName) {
+    return apiRequest(`/shelf/${bookId}`, "PATCH", { shelf });
+}
+
+export function removeFromShelf(bookId: string) {
+    return apiRequest(`/shelf/${bookId}`, "DELETE");
+}
+
+// The shelf names on the buttons, and what the server calls them
+export const shelfNames: Record<string, ShelfName> = {
+    "To read": "TO_READ",
+    "Reading now": "READING",
+    Finished: "FINISHED",
+};

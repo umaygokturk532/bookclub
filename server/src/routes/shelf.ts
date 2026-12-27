@@ -63,3 +63,40 @@ shelfRouter.post("/", async (req, res) => {
 
     res.status(201).json({ id: book.id });
 });
+
+// PATCH /api/shelf/:bookId — move a book to another shelf
+shelfRouter.patch("/:bookId", async (req, res) => {
+    const { shelf } = req.body ?? {};
+
+    if (!Object.values(Shelf).includes(shelf)) {
+        res.status(400).json({ error: "Pick a shelf first." });
+        return;
+    }
+
+    // userId makes sure you can only move your own books
+    const { count } = await prisma.userBook.updateMany({
+        where: { userId: req.user!.id, bookId: req.params.bookId },
+        data: { shelf, addedAt: new Date() },
+    });
+
+    if (count === 0) {
+        res.status(404).json({ error: "This book isn't on your shelves." });
+        return;
+    }
+
+    res.status(204).end();
+});
+
+// DELETE /api/shelf/:bookId — take a book off your shelves
+shelfRouter.delete("/:bookId", async (req, res) => {
+    const { count } = await prisma.userBook.deleteMany({
+        where: { userId: req.user!.id, bookId: req.params.bookId },
+    });
+
+    if (count === 0) {
+        res.status(404).json({ error: "This book isn't on your shelves." });
+        return;
+    }
+
+    res.status(204).end();
+});

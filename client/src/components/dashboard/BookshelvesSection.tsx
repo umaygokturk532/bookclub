@@ -4,8 +4,10 @@ import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import SwipeRow from "@/components/dashboard/SwipeRow";
 import { Button } from "@/components/ui/button";
-import { addToShelf, getMyBooks } from "@/lib/books";
+import { addToShelf, getMyBooks, moveToShelf, removeFromShelf } from "@/lib/books";
 import type { FoundBook, MyBook, ShelfName } from "@/types/book";
+import ToggleGroup from "@/components/dashboard/ToggleGroup";
+import { bookOrders, getSavedOrder, saveOrder, sortBooks, type BookOrder } from "@/lib/sort-books";
 
 const shelves: { shelf: ShelfName; name: string; emptyMessage: string }[] = [
     {
@@ -30,6 +32,8 @@ function BookshelvesSection() {
     const [books, setBooks] = useState<MyBook[] | null>(null);
     const [hasError, setHasError] = useState(false);
     const [isAdding, setIsAdding] = useState(false);
+    const [moveError, setMoveError] = useState("");
+    const [order, setOrder] = useState(getSavedOrder);
 
     // useCallback keeps this the same function, so the effect below runs only once
     const loadBooks = useCallback(() => {
@@ -63,6 +67,32 @@ function BookshelvesSection() {
         }
     }
 
+
+    function handleOrderChange(newOrder: BookOrder) {
+        setOrder(newOrder);
+        saveOrder(newOrder);
+    }
+
+    async function handleMove(book: MyBook, shelf: ShelfName) {
+        setMoveError("");
+        const booksBefore = books;
+        // Move it right away, without waiting for the server. It goes to the end of its new shelf
+        setBooks((current) => [...current!.filter((b) => b.id !== book.id), { ...book, shelf }]);
+
+        try {
+            await moveToShelf(book.id, shelf);
+        } catch {
+            // It didn't work, so put it back where it was
+            setBooks(booksBefore);
+            setMoveError(`We couldn't move "${book.title}". Please try again.`);
+        }
+    }
+
+    async function handleRemove(book: MyBook) {
+        await removeFromShelf(book.id);
+        setBooks((current) => current!.filter((b) => b.id !== book.id));
+    }
+
     function renderShelves() {
         if (hasError) {
             return (
@@ -83,8 +113,10 @@ function BookshelvesSection() {
                     <Bookcase
                         key={shelf}
                         name={name}
-                        books={books.filter((book) => book.shelf === shelf)}
+                        books={sortBooks(books.filter((book) => book.shelf === shelf), order)}
                         emptyMessage={emptyMessage}
+                        onMove={handleMove}
+                        onRemove={handleRemove}
                     />
                 ))}
             </SwipeRow>
@@ -95,16 +127,25 @@ function BookshelvesSection() {
         <DashboardSection
             title="My bookshelves"
             action={
-                <Button
-                    size="lg"
-                    variant="outline"
-                    disabled={!books}
-                    onClick={() => setIsAdding(true)}
-                >
-                    Add a book
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                    <ToggleGroup
+                        label="Sort books by"
+                        options={bookOrders}
+                        value={order}
+                        onChange={handleOrderChange}
+                    />
+                    <Button
+                        size="lg"
+                        variant="outline"
+                        disabled={!books}
+                        onClick={() => setIsAdding(true)}
+                    >
+                        Add a book
+                    </Button>
+                </div>
             }
         >
+            {moveError && <p className="mb-4 text-sm text-destructive">{moveError}</p>}
             {renderShelves()}
             {isAdding && books && (
                 <AddBookModal

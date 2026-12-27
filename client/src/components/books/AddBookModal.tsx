@@ -5,14 +5,10 @@ import Modal from "@/components/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { searchBooks } from "@/lib/books";
+import { searchBooks, shelfNames } from "@/lib/books";
 import type { FoundBook, MyBook, ShelfName } from "@/types/book";
 
-const shelfNames: Record<string, ShelfName> = {
-    "To read": "TO_READ",
-    "Reading now": "READING",
-    Finished: "FINISHED",
-};
+
 
 interface AddBookModalProps {
     myBooks: MyBook[];

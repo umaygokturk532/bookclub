@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import type { ShelfBook } from "@/types/book";
+import type { MyBook, ShelfName } from "@/types/book";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import OpenBook from "@/components/dashboard/OpenBook";
 import SpineFace from "@/components/dashboard/SpineFace";
@@ -7,11 +7,13 @@ import SpineFace from "@/components/dashboard/SpineFace";
 const LEAN_ANGLE = -6;
 
 interface BookOnShelfProps {
-    book: ShelfBook;
+    book: MyBook;
     leaning: boolean;
+    onMove: (shelf: ShelfName) => void;
+    onRemove: () => Promise<void>;
 }
 
-function BookOnShelf({ book, leaning }: BookOnShelfProps) {
+function BookOnShelf({ book, leaning, onMove, onRemove }: BookOnShelfProps) {
     const spineRef = useRef<HTMLButtonElement>(null);
     const [isOut, setIsOut] = useState(false);
     const { thickness, height } = getBookStyle(book);
@@ -43,6 +45,8 @@ function BookOnShelf({ book, leaning }: BookOnShelfProps) {
                     spineRef={spineRef}
                     angle={leaning ? LEAN_ANGLE : 0}
                     onPutBack={() => setIsOut(false)}
+                    onMove={onMove}
+                    onRemove={onRemove}
                 />
             )}
         </div>
