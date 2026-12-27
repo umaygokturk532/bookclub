@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { Shelf } from "../generated/prisma/enums.js";
 import {
     addToMemberShelves,
     countUnfinished,
@@ -7,6 +6,7 @@ import {
     updateClubShelves,
 } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
+import { isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
 
 // clubs.ts uses this router after requireAuth, so everyone here is logged in
 export const clubBooksRouter = Router();
@@ -41,39 +41,17 @@ clubBooksRouter.get("/:id/books", async (req, res) => {
         include: { book: true },
     });
 
-    res.json(
-        clubBooks.map(({ shelf, book }) => ({
-            id: book.id,
-            externalId: book.externalId,
-            title: book.title,
-            author: book.author,
-            coverUrl: book.coverUrl,
-            pageCount: book.pageCount,
-            shelf,
-        }))
-    );
+    res.json(clubBooks.map(toShelfBook));
 });
 
 // POST /api/clubs/:id/books — add a book to the club
 clubBooksRouter.post("/:id/books", async (req, res) => {
-    const { externalId, shelf } = req.body ?? {};
-
-    if (typeof externalId !== "string") {
-        res.status(400).json({ error: "Pick a book first." });
+    const result = await readNewBook(req.body);
+    if ("error" in result) {
+        res.status(result.status).json({ error: result.error });
         return;
     }
-    if (!Object.values(Shelf).includes(shelf)) {
-        res.status(400).json({ error: "Pick a shelf first." });
-        return;
-    }
-
-    // The search already saved this book
-    const book = await prisma.book.findUnique({ where: { externalId } });
-
-    if (!book) {
-        res.status(404).json({ error: "We couldn't find this book." });
-        return;
-    }
+    const { book, shelf } = result;
 
     // skipDuplicates: if the club already has the book, nothing is added and count is 0
     const { count } = await prisma.clubBook.createMany({
@@ -100,7 +78,7 @@ clubBooksRouter.patch("/:id/books/:bookId", async (req, res) => {
     const { id, bookId } = req.params;
     const { shelf } = req.body ?? {};
 
-    if (!Object.values(Shelf).includes(shelf)) {
+    if (!isShelf(shelf)) {
         res.status(400).json({ error: "Pick a shelf first." });
         return;
     }

@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { Shelf } from "../generated/prisma/enums.js";
-import { prisma } from "../lib/prisma.js";
-import { requireAuth } from "../middleware/requireAuth.js";
 import { updateClubShelves } from "../lib/member-shelves.js";
+import { prisma } from "../lib/prisma.js";
+import { isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
+import { requireAuth } from "../middleware/requireAuth.js";
 
 export const shelfRouter = Router();
 
@@ -17,39 +17,17 @@ shelfRouter.get("/", async (req, res) => {
         include: { book: true },
     });
 
-    res.json(
-        userBooks.map(({ shelf, book }) => ({
-            id: book.id,
-            externalId: book.externalId,
-            title: book.title,
-            author: book.author,
-            coverUrl: book.coverUrl,
-            pageCount: book.pageCount,
-            shelf,
-        }))
-    );
+    res.json(userBooks.map(toShelfBook));
 });
 
 // POST /api/shelf — put a book on one of your shelves
 shelfRouter.post("/", async (req, res) => {
-    const { externalId, shelf } = req.body ?? {};
-
-    if (typeof externalId !== "string") {
-        res.status(400).json({ error: "Pick a book first." });
+    const result = await readNewBook(req.body);
+    if ("error" in result) {
+        res.status(result.status).json({ error: result.error });
         return;
     }
-    if (!Object.values(Shelf).includes(shelf)) {
-        res.status(400).json({ error: "Pick a shelf first." });
-        return;
-    }
-
-    // The search already saved this book
-    const book = await prisma.book.findUnique({ where: { externalId } });
-
-    if (!book) {
-        res.status(404).json({ error: "We couldn't find this book." });
-        return;
-    }
+    const { book, shelf } = result;
 
     // skipDuplicates: if the book is already on a shelf, nothing is added and count is 0
     const { count } = await prisma.userBook.createMany({
@@ -72,7 +50,7 @@ shelfRouter.post("/", async (req, res) => {
 shelfRouter.patch("/:bookId", async (req, res) => {
     const { shelf } = req.body ?? {};
 
-    if (!Object.values(Shelf).includes(shelf)) {
+    if (!isShelf(shelf)) {
         res.status(400).json({ error: "Pick a shelf first." });
         return;
     }
@@ -80,6 +58,7 @@ shelfRouter.patch("/:bookId", async (req, res) => {
     // userId makes sure you can only move your own books
     const { count } = await prisma.userBook.updateMany({
         where: { userId: req.user!.id, bookId: req.params.bookId },
+        // The date is new too, so the book goes to the end of its new shelf
         data: { shelf, addedAt: new Date() },
     });
 

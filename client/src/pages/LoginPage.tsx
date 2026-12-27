@@ -33,7 +33,8 @@ function LoginPage() {
         setLoading(false);
 
         if (error) {
-            setError(error.message ?? "Invalid email or password.");
+            // A wrong password always comes with a message. No message means the server didn't answer
+            setError(error.message ?? "We couldn't reach the server. Please try again.");
             return;
         }
 

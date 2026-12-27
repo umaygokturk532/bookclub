@@ -2,10 +2,10 @@ import { fromNodeHeaders } from "better-auth/node";
 import { Router } from "express";
 import { auth } from "../lib/auth.js";
 import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
+import { addToMemberShelves, getFinishCounts, updateClubShelves } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { clubBooksRouter } from "./club-books.js";
-import { addToMemberShelves, updateClubShelves } from "../lib/member-shelves.js";
 
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 300;
@@ -93,13 +93,25 @@ clubsRouter.get("/", async (req, res) => {
     });
 
     res.json(
-        clubs.map((club) => ({
-            id: club.id,
-            name: club.name,
-            description: club.description,
-            members: club.memberships.map((membership) => membership.user),
-            currentBooks: club.books.map(({ book }) => book),
-        }))
+        await Promise.all(
+            clubs.map(async (club) => {
+                const members = club.memberships.map((membership) => membership.user);
+                const books = club.books.map(({ book }) => book);
+                const getCounts = await getFinishCounts(
+                    members.map((member) => member.id),
+                    books.map((book) => book.id),
+                    req.user!.id
+                );
+
+                return {
+                    id: club.id,
+                    name: club.name,
+                    description: club.description,
+                    members,
+                    currentBooks: books.map((book) => ({ ...book, ...getCounts(book.id) })),
+                };
+            })
+        )
     );
 });
 

@@ -1,6 +1,11 @@
 import { apiRequest } from "@/lib/api";
-import type { ClubDetails, ClubInvite, ClubMember, ClubSummary } from "@/types/club";
-import type { ShelfBook } from "@/types/book";
+import type {
+    ClubDetails,
+    ClubInvite,
+    ClubMember,
+    ClubSummary,
+    CurrentBook,
+} from "@/types/club";
 
 // What the server sends for each club right now
 interface ClubResponse {
@@ -8,7 +13,7 @@ interface ClubResponse {
     name: string;
     description: string | null;
     members: ClubMember[];
-    currentBooks: ShelfBook[];
+    currentBooks: CurrentBook[];
 }
 
 export interface CreatedClub {
@@ -22,6 +27,7 @@ export async function getClubs(): Promise<ClubSummary[]> {
 
     return clubs.map((club) => ({
         ...club,
+        // The server doesn't have these yet. We'll remove each line when we build its feature
         yourPlace: null,
         line: null,
         nextMeeting: null,

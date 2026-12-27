@@ -13,12 +13,20 @@ export interface ClubLine {
     memberName: string;
 }
 
+// A book the club is reading now
+export interface CurrentBook extends ShelfBook {
+    // How many members finished it, and how many the club is still waiting for
+    finishedCount: number;
+    waitingFor: number;
+    finishedByYou: boolean;
+}
+
 export interface ClubSummary {
     id: string;
     name: string;
     description: string | null;
     // Every book the club is reading, the most recently active one first
-    currentBooks: ShelfBook[];
+    currentBooks: CurrentBook[];
     // Where you are in the first book, for example "chapter 20 of 24"
     yourPlace: string | null;
     line: ClubLine | null;

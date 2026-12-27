@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
-import type { ClubSummary } from "@/types/club";
+import type { ClubSummary, CurrentBook } from "@/types/club";
 
 const MAX_AVATARS = 3;
 
@@ -13,6 +13,16 @@ function formatMeeting(date: string) {
     });
 }
 
+// Gives back null if nobody has finished the book, or everyone has
+function getFinishMessage({ finishedCount, waitingFor, finishedByYou }: CurrentBook) {
+    if (finishedCount === 0 || waitingFor === 0) return null;
+
+    if (finishedByYou) {
+        return `You finished it! Waiting for ${waitingFor} more.`;
+    }
+    return `${finishedCount} ${finishedCount === 1 ? "member" : "members"} finished it. ${waitingFor} still reading.`;
+}
+
 interface ClubCardProps {
     club: ClubSummary;
 }
@@ -21,6 +31,7 @@ function ClubCard({ club }: ClubCardProps) {
     const { currentBooks, line, members, nextMeeting, yourPlace } = club;
     const book = currentBooks.at(0);
     const otherBooks = currentBooks.length - 1;
+    const finishMessage = book && getFinishMessage(book);
     const otherMembers = members.length - MAX_AVATARS;
 
     return (
@@ -59,6 +70,13 @@ function ClubCard({ club }: ClubCardProps) {
             ) : (
                 <p className="text-sm text-muted-foreground">
                     No book yet. Pick one to start reading together.
+                </p>
+            )}
+
+            {/* Who finished the book */}
+            {finishMessage && (
+                <p className="rounded-lg rounded-tl-none bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+                    {finishMessage}
                 </p>
             )}
 
