@@ -36,7 +36,7 @@ function BookResult({ book, isAdded, onAdd }: BookResultProps) {
                 {book.coverUrl && (
                     // "-M" is a smaller picture than "-L", so the list loads faster
                     <img
-                        src={book.coverUrl.replace("-L.jpg", "-M.jpg")}
+                        src={book.coverUrl}
                         alt=""
                         loading="lazy"
                         className="h-full w-full object-cover"

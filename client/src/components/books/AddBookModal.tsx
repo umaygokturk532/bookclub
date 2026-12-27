@@ -99,12 +99,12 @@ function AddBookModal({ myBooks, onAdd, onClose }: AddBookModalProps) {
                     <p className="mt-3 text-xs text-muted-foreground">
                         Books and covers from{" "}
                         <a
-                            href="https://openlibrary.org"
+                            href="https://hardcover.app"
                             target="_blank"
                             rel="noreferrer"
                             className="underline"
                         >
-                            Open Library
+                            Hardcover
                         </a>
                     </p>
                 </>
