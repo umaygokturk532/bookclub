@@ -128,12 +128,15 @@ function BookshelvesSection() {
             title="My bookshelves"
             action={
                 <div className="flex flex-wrap items-center gap-3">
-                    <ToggleGroup
-                        label="Sort books by"
-                        options={bookOrders}
-                        value={order}
-                        onChange={handleOrderChange}
-                    />
+                    <div className="flex items-center gap-2">
+                        <span className="text-sm text-muted-foreground">Sort by</span>
+                        <ToggleGroup
+                            label="Sort books by"
+                            options={bookOrders}
+                            value={order}
+                            onChange={handleOrderChange}
+                        />
+                    </div>
                     <Button
                         size="lg"
                         variant="outline"
