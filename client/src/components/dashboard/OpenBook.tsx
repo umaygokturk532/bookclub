@@ -170,7 +170,7 @@ function OpenBook({ book, spineRef, angle, onPutBack, onMove, onRemove }: OpenBo
             {isRemoving && (
                 <ConfirmModal
                     title="Remove this book?"
-                    description={`"${book.title}" will be taken off your shelves. You can add it again later.`}
+                    description={`"${book.title}" will be taken off these shelves. You can add it again later.`}
                     confirmLabel="Remove"
                     onConfirm={onRemove}
                     onClose={() => setIsRemoving(false)}

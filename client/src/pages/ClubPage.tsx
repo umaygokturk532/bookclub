@@ -1,17 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, BookOpen } from "lucide-react";
-import InviteCode from "@/components/clubs/InviteCode";
-import MemberList from "@/components/clubs/MemberList";
-import DashboardSection from "@/components/dashboard/DashboardSection";
-import EmptyState from "@/components/dashboard/EmptyState";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
+import ClubActions from "@/components/clubs/ClubActions";
+import ClubMembers from "@/components/clubs/ClubMembers";
+import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
 import type { ClubDetails } from "@/types/club";
-import ClubActions from "@/components/clubs/ClubActions";
-
-const cardStyle =
-    "rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm";
 
 function ClubPage() {
     // The id in the address: /clubs/:id
@@ -57,44 +51,20 @@ function ClubPage() {
                                 </p>
                             )}
                         </div>
-                        <ClubActions
-                            club={club}
-                            onUpdated={(changes) => setClub({ ...club, ...changes })}
-                        />
+                        <div className="flex shrink-0 flex-col gap-4 sm:items-end">
+                            <ClubActions
+                                club={club}
+                                onUpdated={(changes) => setClub({ ...club, ...changes })}
+                            />
+                            <ClubMembers club={club} />
+                        </div>
                     </header>
 
-                    <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_320px]">
-                        <DashboardSection
-                            title="Books"
-                            action={<Button size="lg" variant="outline" disabled>Add a book</Button>}
-                        >
-                            <EmptyState
-                                icon={BookOpen}
-                                title="No books yet"
-                                description="The books your club is reading, wants to read and has finished will be here."
-                            />
-                        </DashboardSection>
-
-                        <aside className="flex flex-col gap-5">
-                            <section className={cardStyle}>
-                                <h2 className="mb-4 font-serif text-lg font-semibold">
-                                    Members{" "}
-                                    <span className="font-sans text-sm font-medium text-muted-foreground">
-                                        {club.members.length}
-                                    </span>
-                                </h2>
-                                <MemberList members={club.members} />
-                            </section>
-
-                            <section className={cardStyle}>
-                                <h2 className="font-serif text-lg font-semibold">Invite friends</h2>
-                                <p className="mt-1 mb-4 text-sm text-muted-foreground">
-                                    Anyone with this code can join the club.
-                                </p>
-                                <InviteCode code={club.inviteCode} />
-                            </section>
-                        </aside>
-                    </div>
+                    <BookshelvesSection
+                        title="Books"
+                        note="These books also go on every member's own shelves. A book moves to Finished when everyone has finished it."
+                        clubId={club.id}
+                    />
                 </>
             )}
         </div>

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { Shelf } from "../generated/prisma/enums.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { updateClubShelves } from "../lib/member-shelves.js";
 
 export const shelfRouter = Router();
 
@@ -61,6 +62,9 @@ shelfRouter.post("/", async (req, res) => {
         return;
     }
 
+    // Maybe you were the last one in a club to finish it
+    if (shelf === "FINISHED") await updateClubShelves({ bookId: book.id });
+
     res.status(201).json({ id: book.id });
 });
 
@@ -84,6 +88,9 @@ shelfRouter.patch("/:bookId", async (req, res) => {
         return;
     }
 
+    // Maybe you were the last one in a club to finish it
+    if (shelf === "FINISHED") await updateClubShelves({ bookId: req.params.bookId });
+
     res.status(204).end();
 });
 
@@ -97,6 +104,9 @@ shelfRouter.delete("/:bookId", async (req, res) => {
         res.status(404).json({ error: "This book isn't on your shelves." });
         return;
     }
+
+    // Maybe the other members had already finished it
+    await updateClubShelves({ bookId: req.params.bookId });
 
     res.status(204).end();
 });

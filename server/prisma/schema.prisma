@@ -18,6 +18,7 @@ model Book {
   pageCount  Int?
   createdAt  DateTime   @default(now())
   shelves    UserBook[]
+  clubs      ClubBook[]
 }
 
 enum Shelf {
@@ -118,6 +119,7 @@ model Club {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   memberships Membership[]
+  books       ClubBook[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -132,4 +134,18 @@ model Membership {
 
   @@unique([userId, clubId])
   @@index([clubId])
+}
+
+// A book on a club's bookshelf
+model ClubBook {
+  id      String   @id @default(cuid())
+  shelf   Shelf
+  addedAt DateTime @default(now())
+  clubId  String
+  club    Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId  String
+  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, bookId])
+  @@index([bookId])
 }

@@ -11,7 +11,11 @@ import { getClubs } from "@/lib/clubs";
 import type { ClubSummary } from "@/types/club";
 import JoinClubModal from "@/components/clubs/JoinClubModal";
 
-function ClubsSection() {
+interface ClubsSectionProps {
+    onJoined: () => void;
+}
+
+function ClubsSection({ onJoined }: ClubsSectionProps) {
     // null means we're still waiting for the server
     const [clubs, setClubs] = useState<ClubSummary[] | null>(null);
     const [hasError, setHasError] = useState(false);
@@ -81,7 +85,13 @@ function ClubsSection() {
                 <CreateClubModal onClose={() => setOpenModal(null)} onCreated={reloadClubs} />
             )}
             {openModal === "join" && (
-                <JoinClubModal onClose={() => setOpenModal(null)} onJoined={reloadClubs} />
+                <JoinClubModal
+                    onClose={() => setOpenModal(null)}
+                    onJoined={() => {
+                        reloadClubs();
+                        onJoined();
+                    }}
+                />
             )}
         </DashboardSection>
     );

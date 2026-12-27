@@ -3,11 +3,11 @@ import AddBookModal from "@/components/books/AddBookModal";
 import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import SwipeRow from "@/components/dashboard/SwipeRow";
-import { Button } from "@/components/ui/button";
-import { addToShelf, getMyBooks, moveToShelf, removeFromShelf } from "@/lib/books";
-import type { FoundBook, MyBook, ShelfName } from "@/types/book";
 import ToggleGroup from "@/components/dashboard/ToggleGroup";
+import { Button } from "@/components/ui/button";
+import { addToShelf, getShelfBooks, moveToShelf, removeFromShelf } from "@/lib/books";
 import { bookOrders, getSavedOrder, saveOrder, sortBooks, type BookOrder } from "@/lib/sort-books";
+import type { FoundBook, MyBook, ShelfName } from "@/types/book";
 
 const shelves: { shelf: ShelfName; name: string; emptyMessage: string }[] = [
     {
@@ -27,23 +27,32 @@ const shelves: { shelf: ShelfName; name: string; emptyMessage: string }[] = [
     },
 ];
 
-function BookshelvesSection() {
+interface BookshelvesSectionProps {
+    title: string;
+    // A line under the title
+    note?: string;
+    // Leave this out for your own shelves
+    clubId?: string;
+}
+
+function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
     // null means we're still waiting for the server
     const [books, setBooks] = useState<MyBook[] | null>(null);
     const [hasError, setHasError] = useState(false);
     const [isAdding, setIsAdding] = useState(false);
     const [moveError, setMoveError] = useState("");
     const [order, setOrder] = useState(getSavedOrder);
+    const [message, setMessage] = useState("");
 
-    // useCallback keeps this the same function, so the effect below runs only once
+    // useCallback keeps this the same function, so the effect below only runs again for another club
     const loadBooks = useCallback(() => {
-        return getMyBooks()
+        return getShelfBooks(clubId)
             .then((data) => {
                 setBooks(data);
                 setHasError(false);
             })
             .catch(() => setHasError(true));
-    }, []);
+    }, [clubId]);
 
     useEffect(() => {
         loadBooks();
@@ -51,12 +60,12 @@ function BookshelvesSection() {
 
     async function handleAdd(book: FoundBook, shelf: ShelfName) {
         // Show the book right away, without waiting for the server.
-        // We don't know its real id yet, so use the Open Library one for now
+        // We don't know its real id yet, so use the Hardcover one for now
         const newBook: MyBook = { ...book, id: book.externalId, shelf };
         setBooks((current) => [...(current ?? []), newBook]);
 
         try {
-            const { id } = await addToShelf(book.externalId, shelf);
+            const { id } = await addToShelf(book.externalId, shelf, clubId);
             setBooks((current) =>
                 current!.map((b) => (b.externalId === book.externalId ? { ...b, id } : b))
             );
@@ -67,7 +76,6 @@ function BookshelvesSection() {
         }
     }
 
-
     function handleOrderChange(newOrder: BookOrder) {
         setOrder(newOrder);
         saveOrder(newOrder);
@@ -75,12 +83,23 @@ function BookshelvesSection() {
 
     async function handleMove(book: MyBook, shelf: ShelfName) {
         setMoveError("");
+        setMessage("");
         const booksBefore = books;
         // Move it right away, without waiting for the server. It goes to the end of its new shelf
         setBooks((current) => [...current!.filter((b) => b.id !== book.id), { ...book, shelf }]);
 
         try {
-            await moveToShelf(book.id, shelf);
+            const clubMove = await moveToShelf(book.id, shelf, clubId);
+
+            if (clubMove && clubMove.waitingFor > 0) {
+                const members = clubMove.waitingFor === 1 ? "1 member" : `${clubMove.waitingFor} members`;
+                setMessage(
+                    `"${book.title}" is on your own Finished shelf now. The club is still waiting for ${members}.`
+                );
+                setBooks((current) =>
+                    current!.map((b) => (b.id === book.id ? { ...b, shelf: clubMove.shelf } : b))
+                );
+            }
         } catch {
             // It didn't work, so put it back where it was
             setBooks(booksBefore);
@@ -89,7 +108,7 @@ function BookshelvesSection() {
     }
 
     async function handleRemove(book: MyBook) {
-        await removeFromShelf(book.id);
+        await removeFromShelf(book.id, clubId);
         setBooks((current) => current!.filter((b) => b.id !== book.id));
     }
 
@@ -97,7 +116,7 @@ function BookshelvesSection() {
         if (hasError) {
             return (
                 <div className="rounded-xl border border-border bg-card p-6 text-center">
-                    <p className="mb-4">We couldn't load your bookshelves.</p>
+                    <p className="mb-4">We couldn't load the bookshelves.</p>
                     <Button size="lg" variant="outline" onClick={loadBooks}>Try again</Button>
                 </div>
             );
@@ -125,7 +144,7 @@ function BookshelvesSection() {
 
     return (
         <DashboardSection
-            title="My bookshelves"
+            title={title}
             action={
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
@@ -148,6 +167,12 @@ function BookshelvesSection() {
                 </div>
             }
         >
+            {note && <p className="-mt-2 mb-5 text-sm text-muted-foreground">{note}</p>}
+            {message && (
+                <p role="status" className="mb-4 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+                    {message}
+                </p>
+            )}
             {moveError && <p className="mb-4 text-sm text-destructive">{moveError}</p>}
             {renderShelves()}
             {isAdding && books && (

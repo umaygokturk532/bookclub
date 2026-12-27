@@ -4,6 +4,8 @@ import { auth } from "../lib/auth.js";
 import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { clubBooksRouter } from "./club-books.js";
+import { addToMemberShelves, updateClubShelves } from "../lib/member-shelves.js";
 
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 300;
@@ -62,6 +64,9 @@ clubsRouter.get("/invite/:code", async (req, res) => {
 // Every route below this line needs a logged-in user
 clubsRouter.use(requireAuth);
 
+// Everything under /api/clubs/:id/books
+clubsRouter.use(clubBooksRouter);
+
 // GET /api/clubs — the clubs you are in
 clubsRouter.get("/", async (req, res) => {
     const clubs = await prisma.club.findMany({
@@ -78,6 +83,12 @@ clubsRouter.get("/", async (req, res) => {
                     user: { select: { id: true, name: true, image: true } },
                 },
             },
+            // What the club is reading now, the newest first
+            books: {
+                where: { shelf: "READING" },
+                orderBy: { addedAt: "desc" },
+                select: { book: true },
+            },
         },
     });
 
@@ -87,11 +98,11 @@ clubsRouter.get("/", async (req, res) => {
             name: club.name,
             description: club.description,
             members: club.memberships.map((membership) => membership.user),
+            currentBooks: club.books.map(({ book }) => book),
         }))
     );
 });
 
-// POST /api/clubs — create a club and become its owner
 // POST /api/clubs — create a club and become its owner
 clubsRouter.post("/", async (req, res) => {
     const result = readClub(req.body);
@@ -123,7 +134,11 @@ clubsRouter.post("/join", async (req, res) => {
 
     const club = await prisma.club.findUnique({
         where: { inviteCode: cleanInviteCode(code) },
-        select: { id: true, name: true },
+        select: {
+            id: true,
+            name: true,
+            books: { where: { shelf: { not: "FINISHED" } }, orderBy: { addedAt: "asc" } },
+        },
     });
 
     if (!club) {
@@ -142,7 +157,12 @@ clubsRouter.post("/join", async (req, res) => {
         return;
     }
 
-    res.status(201).json(club);
+    // Put the club's books on the new member's shelves
+    for (const { bookId, shelf } of club.books) {
+        await addToMemberShelves([req.user!.id], bookId, shelf);
+    }
+
+    res.status(201).json({ id: club.id, name: club.name });
 });
 
 // GET /api/clubs/:id — one club, only for its members
@@ -236,6 +256,9 @@ clubsRouter.delete("/:id/members/me", async (req, res) => {
         res.status(400).json({ error: "You can't leave this club." });
         return;
     }
+
+    // Maybe the members who stay have already finished some books
+    await updateClubShelves({ clubId: req.params.id });
 
     res.status(204).end();
 });
