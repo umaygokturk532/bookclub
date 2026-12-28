@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api";
-import type { FoundBook, MyBook, ShelfName } from "@/types/book";
+import type { FoundBook, MyBook, Progress, ProgressUnit, ShelfName } from "@/types/book";
 
 export function searchBooks(query: string) {
     return apiRequest<FoundBook[]>(`/books/search?q=${encodeURIComponent(query)}`);
@@ -35,8 +35,9 @@ export function removeFromShelf(bookId: string, clubId?: string) {
     return apiRequest(`${shelfPath(clubId)}/${bookId}`, "DELETE");
 }
 
-export function saveProgress(bookId: string, page: number, totalPages: number) {
-    return apiRequest(`/shelf/${bookId}/progress`, "PATCH", { page, totalPages });
+// Gives back the progress the server saved. With chapters, it also guesses your page
+export function saveProgress(bookId: string, unit: ProgressUnit, current: number, total: number) {
+    return apiRequest<Progress>(`/shelf/${bookId}/progress`, "PATCH", { unit, current, total });
 }
 
 // The shelf names on the buttons, and what the server calls them

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import OpenBook from "@/components/dashboard/OpenBook";
 import SpineFace from "@/components/dashboard/SpineFace";
-import type { MyBook, ShelfName } from "@/types/book";
+import type { MyBook, ProgressUnit, ShelfName } from "@/types/book";
 
 const LEAN_ANGLE = -6;
 
@@ -11,7 +11,7 @@ interface BookOnShelfProps {
     leaning: boolean;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
-    onSaveProgress?: (page: number, totalPages: number) => Promise<void>;
+    onSaveProgress?: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
 }
 
 function BookOnShelf({

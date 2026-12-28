@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AddBookModal from "@/components/books/AddBookModal";
+import ReadingTogether from "@/components/clubs/ReadingTogether";
 import Bookcase from "@/components/dashboard/Bookcase";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import SwipeRow from "@/components/dashboard/SwipeRow";
@@ -13,7 +14,7 @@ import {
     saveProgress,
 } from "@/lib/books";
 import { bookOrders, getSavedOrder, saveOrder, sortBooks, type BookOrder } from "@/lib/sort-books";
-import type { FoundBook, MyBook, ShelfName } from "@/types/book";
+import type { FoundBook, MyBook, ProgressUnit, ShelfName } from "@/types/book";
 
 const shelves: { shelf: ShelfName; name: string; emptyMessage: string }[] = [
     {
@@ -106,6 +107,9 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
                     current!.map((b) => (b.id === book.id ? { ...b, shelf: clubMove.shelf } : b))
                 );
             }
+
+            // Load the club's books again, so "Reading together" shows who finished
+            if (clubId) loadBooks();
         } catch {
             // It didn't work, so put it back where it was
             setBooks(booksBefore);
@@ -118,10 +122,16 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
         setBooks((current) => current!.filter((b) => b.id !== book.id));
     }
 
-    async function handleSaveProgress(book: MyBook, page: number, totalPages: number) {
-        await saveProgress(book.id, page, totalPages);
-        setBooks((current) =>
-            current!.map((b) => (b.id === book.id ? { ...b, currentPage: page, totalPages } : b))
+    async function handleSaveProgress(
+        book: MyBook,
+        unit: ProgressUnit,
+        current: number,
+        total: number
+    ) {
+        // The server sends back what it saved, including the page it guessed for chapters
+        const progress = await saveProgress(book.id, unit, current, total);
+        setBooks((shelfBooks) =>
+            shelfBooks!.map((b) => (b.id === book.id ? { ...b, progress } : b))
         );
     }
 
@@ -188,12 +198,17 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
                 </p>
             )}
             {moveError && <p className="mb-4 text-sm text-destructive">{moveError}</p>}
+            {clubId && books && <ReadingTogether books={books} />}
             {renderShelves()}
             {isAdding && books && (
                 <AddBookModal
                     myBooks={books}
                     onAdd={handleAdd}
-                    onClose={() => setIsAdding(false)}
+                    onClose={() => {
+                        setIsAdding(false);
+                        // The new books need their readers for "Reading together"
+                        if (clubId) loadBooks();
+                    }}
                 />
             )}
         </DashboardSection>

@@ -1,0 +1,33 @@
+import type { Progress, Reader } from "@/types/book";
+
+// Turns a Progress into numbers and a text like "Page 120 of 351" or "Chapter 12 of 24".
+// Leave out unit to use the one the person saved. Give a unit to read the numbers saved for it
+export function describeProgress(progress: Progress, unit = progress.unit) {
+    const isPages = unit === "PAGES";
+    const current = isPages ? progress.currentPage : progress.currentChapter;
+    const total = isPages ? progress.totalPages : progress.totalChapters;
+    const word = isPages ? "Page" : "Chapter";
+
+    // Without a total we can't work out a percent, so the bar stays empty
+    const percent = total ? Math.min(100, Math.round((current / total) * 100)) : 0;
+    const text = total ? `${word} ${current} of ${total}` : `${word} ${current}`;
+
+    return { current, total, percent, text };
+}
+
+// false for a book on "To read", or one you haven't read anything of yet.
+// Check for "Finished" first: you can finish a book without saving any progress
+export function hasStarted(reader: Reader) {
+    return reader.shelf !== "TO_READ" && describeProgress(reader.progress).current > 0;
+}
+
+// What a book you've just added looks like, before you save any progress
+export function getEmptyProgress(pageCount: number | null): Progress {
+    return {
+        unit: "PAGES",
+        currentPage: 0,
+        totalPages: pageCount,
+        currentChapter: 0,
+        totalChapters: null,
+    };
+}

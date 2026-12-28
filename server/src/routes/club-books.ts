@@ -3,6 +3,7 @@ import {
     addToMemberShelves,
     countUnfinished,
     finishBook,
+    getReaders,
     updateClubShelves,
 } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
@@ -41,7 +42,19 @@ clubBooksRouter.get("/:id/books", async (req, res) => {
         include: { book: true },
     });
 
-    res.json(clubBooks.map(toShelfBook));
+    // Every book also gets the members who have it on their own shelves, and how far they are
+    const readersOf = await getReaders(
+        req.params.id,
+        clubBooks.map((clubBook) => clubBook.bookId),
+        req.user!.id
+    );
+
+    res.json(
+        clubBooks.map((clubBook) => ({
+            ...toShelfBook(clubBook),
+            readers: readersOf(clubBook.bookId),
+        }))
+    );
 });
 
 // POST /api/clubs/:id/books — add a book to the club

@@ -1,5 +1,6 @@
 import type { Shelf } from "../generated/prisma/enums.js";
 import { prisma } from "./prisma.js";
+import { toProgress } from "./shelf-books.js";
 
 // Puts a club's book on the members' own shelves
 export async function addToMemberShelves(userIds: string[], bookId: string, shelf: Shelf) {
@@ -60,25 +61,29 @@ export async function updateClubShelves(where: { bookId: string } | { clubId: st
     }
 }
 
-// For the club cards: how many members finished these books, and which page are you on?
-export async function getFinishCounts(memberIds: string[], bookIds: string[], yourId: string) {
+// Who in the club has these books on their own shelves, and how far they are.
+// Members who removed a book from their shelves aren't in its list
+export async function getReaders(clubId: string, bookIds: string[], yourId: string) {
+    // One query for all the books, not one for each book
     const copies = await prisma.userBook.findMany({
-        where: { userId: { in: memberIds }, bookId: { in: bookIds } },
-        select: { userId: true, bookId: true, shelf: true, currentPage: true, totalPages: true },
+        where: { bookId: { in: bookIds }, user: { memberships: { some: { clubId } } } },
+        // The oldest date first, so the first person who finished a book comes first
+        orderBy: { addedAt: "asc" },
+        include: {
+            book: { select: { pageCount: true } },
+            // Never send emails to other members
+            user: { select: { id: true, name: true, image: true } },
+        },
     });
 
     // Gives back a function, so we can ask for one book at a time
-    return (bookId: string) => {
-        const bookCopies = copies.filter((copy) => copy.bookId === bookId);
-        const finished = bookCopies.filter((copy) => copy.shelf === "FINISHED");
-        const yours = bookCopies.find((copy) => copy.userId === yourId);
-
-        return {
-            finishedCount: finished.length,
-            waitingFor: bookCopies.length - finished.length,
-            finishedByYou: yours?.shelf === "FINISHED",
-            yourPage: yours?.currentPage ?? 0,
-            yourTotalPages: yours?.totalPages ?? null,
-        };
-    };
+    return (bookId: string) =>
+        copies
+            .filter((copy) => copy.bookId === bookId)
+            .map((copy) => ({
+                ...copy.user,
+                isYou: copy.userId === yourId,
+                shelf: copy.shelf,
+                progress: toProgress(copy, copy.book.pageCount),
+            }));
 }

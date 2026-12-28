@@ -1,4 +1,4 @@
-import type { ShelfBook } from "@/types/book";
+import type { Reader, ShelfBook } from "@/types/book";
 
 export interface ClubMember {
     id: string;
@@ -15,13 +15,8 @@ export interface ClubLine {
 
 // A book the club is reading now
 export interface CurrentBook extends ShelfBook {
-    // How many members finished it, and how many the club is still waiting for
-    finishedCount: number;
-    waitingFor: number;
-    finishedByYou: boolean;
-    yourPage: number;
-    // null means your copy has as many pages as the book itself
-    yourTotalPages: number | null;
+    // Optional, because an older server doesn't send it yet
+    readers?: Reader[];
 }
 
 export interface ClubSummary {
@@ -30,7 +25,7 @@ export interface ClubSummary {
     description: string | null;
     // Every book the club is reading, the most recently active one first
     currentBooks: CurrentBook[];
-    // Where you are in the first book, for example "page 120 of 448"
+    // Where you are in the first book, for example "Page 120 of 448"
     yourPlace: string | null;
     line: ClubLine | null;
     members: ClubMember[];

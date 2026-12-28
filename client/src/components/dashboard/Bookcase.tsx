@@ -1,6 +1,6 @@
 import { getBookStyle } from "@/components/dashboard/book-style";
 import BookOnShelf from "@/components/dashboard/BookOnShelf";
-import type { MyBook, ShelfName } from "@/types/book";
+import type { MyBook, ProgressUnit, ShelfName } from "@/types/book";
 import "./bookcase.css";
 
 const SHELF_WIDTH = 100;
@@ -46,7 +46,12 @@ interface BookcaseProps {
     onMove: (book: MyBook, shelf: ShelfName) => void;
     onRemove: (book: MyBook) => Promise<void>;
     // Leave this out for a club, because everyone has their own page
-    onSaveProgress?: (book: MyBook, page: number, totalPages: number) => Promise<void>;
+    onSaveProgress?: (
+        book: MyBook,
+        unit: ProgressUnit,
+        current: number,
+        total: number
+    ) => Promise<void>;
 }
 
 function Bookcase({
@@ -81,8 +86,8 @@ function Bookcase({
                                         onRemove={() => onRemove(book)}
                                         onSaveProgress={
                                             onSaveProgress &&
-                                            ((page, totalPages) =>
-                                                onSaveProgress(book, page, totalPages))
+                                            ((unit, current, total) =>
+                                                onSaveProgress(book, unit, current, total))
                                         }
                                     />
                                 ))}

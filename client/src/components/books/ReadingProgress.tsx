@@ -1,53 +1,71 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { MyBook } from "@/types/book";
+import { describeProgress, getEmptyProgress } from "@/lib/progress";
+import type { MyBook, ProgressUnit } from "@/types/book";
 
 interface ReadingProgressProps {
     book: MyBook;
-    onSave: (page: number, totalPages: number) => Promise<void>;
+    onSave: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
     onFinish: () => void;
 }
 
-function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
-    const savedPage = book.currentPage ?? 0;
-    const savedTotal = book.totalPages ?? book.pageCount;
+// Inputs always hold text, so we turn the saved numbers into text for them
+function toText(number: number | null) {
+    return number ? String(number) : "";
+}
 
-    // Inputs always hold text, so we turn it into numbers when you save
-    const [page, setPage] = useState(savedPage ? String(savedPage) : "");
-    const [total, setTotal] = useState(savedTotal ? String(savedTotal) : "");
+function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
+    // A book you've just added has no progress yet
+    const progress = book.progress ?? getEmptyProgress(book.pageCount);
+
+    const [unit, setUnit] = useState<ProgressUnit>(progress.unit);
+    const saved = describeProgress(progress, unit);
+    const [current, setCurrent] = useState(toText(saved.current));
+    const [total, setTotal] = useState(toText(saved.total));
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [askFinished, setAskFinished] = useState(false);
 
-    const percent = savedTotal ? Math.round((savedPage / savedTotal) * 100) : 0;
+    const isPages = unit === "PAGES";
+    const word = isPages ? "page" : "chapter";
+
+    // Switching fills in the numbers you saved before for the other unit
+    function switchUnit() {
+        const newUnit = isPages ? "CHAPTERS" : "PAGES";
+        const numbers = describeProgress(progress, newUnit);
+        setUnit(newUnit);
+        setCurrent(toText(numbers.current));
+        setTotal(toText(numbers.total));
+        setError("");
+    }
 
     async function handleSubmit(e: FormEvent<HTMLFormElement>) {
         e.preventDefault();
         setError("");
 
         // Number("abc") is NaN, and isInteger says no to that
-        const pageNumber = Number(page);
+        const currentNumber = Number(current);
         const totalNumber = Number(total);
 
         if (!Number.isInteger(totalNumber) || totalNumber < 1) {
-            setError("Type how many pages your book has.");
+            setError(`Type how many ${word}s your book has.`);
             return;
         }
-        if (!page.trim()) {
-            setError("Type the page you're on.");
+        if (!current.trim()) {
+            setError(`Type the ${word} you're on.`);
             return;
         }
-        if (!Number.isInteger(pageNumber) || pageNumber < 0 || pageNumber > totalNumber) {
-            setError(`Type a page from 0 to ${totalNumber}.`);
+        if (!Number.isInteger(currentNumber) || currentNumber < 0 || currentNumber > totalNumber) {
+            setError(`Type a ${word} from 0 to ${totalNumber}.`);
             return;
         }
 
         setSaving(true);
 
         try {
-            await onSave(pageNumber, totalNumber);
-            setAskFinished(pageNumber === totalNumber);
+            await onSave(unit, currentNumber, totalNumber);
+            setAskFinished(currentNumber === totalNumber);
         } catch (err) {
             setError((err as Error).message);
         }
@@ -57,7 +75,9 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
     if (askFinished) {
         return (
             <div className="rounded-xl bg-card p-4 text-card-foreground">
-                <p className="mb-3 font-semibold">You're on the last page! Did you finish it?</p>
+                <p className="mb-3 font-semibold">
+                    You're on the last {word}! Did you finish it?
+                </p>
                 <div className="flex justify-center gap-3">
                     <Button size="lg" onClick={onFinish}>
                         Yes, I finished
@@ -73,23 +93,23 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
     return (
         <form onSubmit={handleSubmit} className="rounded-xl bg-card p-4 text-card-foreground">
             <div className="flex items-center justify-center gap-2 text-sm">
-                <label htmlFor="current-page">Page</label>
+                <label htmlFor="current-progress">{isPages ? "Page" : "Chapter"}</label>
                 <Input
-                    id="current-page"
-                    value={page}
-                    onChange={(e) => setPage(e.target.value)}
+                    id="current-progress"
+                    value={current}
+                    onChange={(e) => setCurrent(e.target.value)}
                     inputMode="numeric"
                     autoComplete="off"
                     className="h-9 w-16 text-center"
                 />
-                <label htmlFor="total-pages">of</label>
+                <label htmlFor="total-progress">of</label>
                 <Input
-                    id="total-pages"
+                    id="total-progress"
                     value={total}
                     onChange={(e) => setTotal(e.target.value)}
                     inputMode="numeric"
                     autoComplete="off"
-                    aria-label="Pages in your book"
+                    aria-label={isPages ? "Pages in your book" : "Chapters in your book"}
                     className="h-9 w-16 text-center"
                 />
                 <Button type="submit" size="lg" disabled={saving}>
@@ -103,11 +123,19 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
                     <div
                         className="h-full rounded-full bg-primary transition-[width] duration-500"
-                        style={{ width: `${percent}%` }}
+                        style={{ width: `${saved.percent}%` }}
                     />
                 </div>
-                <span className="text-xs text-muted-foreground">{percent}% read</span>
+                <span className="text-xs text-muted-foreground">{saved.percent}% read</span>
             </div>
+
+            <button
+                type="button"
+                className="mt-2 cursor-pointer text-xs text-muted-foreground underline hover:text-foreground"
+                onClick={switchUnit}
+            >
+                {isPages ? "Track by chapters instead" : "Track by pages instead"}
+            </button>
         </form>
     );
 }

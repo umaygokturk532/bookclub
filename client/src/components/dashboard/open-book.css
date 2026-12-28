@@ -1,5 +1,10 @@
 /* Covers the whole screen, with a dark layer behind the book */
 .open-book {
+    /* The book's size. It's here and not on the stage, because the members' list needs it too.
+       100dvh - 450px leaves room for the title and buttons on a 667px tall phone */
+    --book-height: min(420px, 100dvh - 450px, 105vw);
+    --book-width: calc(var(--book-height) * 2 / 3);
+    --gap: 36px;
     width: 100vw;
     max-width: none;
     height: 100dvh;
@@ -15,7 +20,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 36px;
+    gap: var(--gap);
 }
 
 .open-book::backdrop {
@@ -23,10 +28,37 @@
     animation: open-book-fade 0.5s both;
 }
 
+/* A column that can get shorter, so a long members' list scrolls instead of being cut off */
 .open-book-details {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
     color: #fffcf5;
     text-align: center;
     animation: open-book-fade 0.4s 0.6s both;
+}
+
+/* The members' progress. On phones it sits under the title and scrolls if it's long */
+.open-book-readers {
+    min-height: 0;
+    margin-top: 16px;
+    overflow-y: auto;
+}
+
+/* On wide screens it sits to the right of the book. "absolute" takes it out of the layout,
+   so the book stays in the middle, where the animation expects it */
+@media (min-width: 900px) {
+    .open-book-readers {
+        position: absolute;
+        /* Up past the gap to the middle of the book, then half its own height back */
+        top: calc(-1 * (var(--gap) + var(--book-height) / 2));
+        left: calc(50% + var(--book-width) / 2 + 48px);
+        width: min(320px, 50vw - var(--book-width) / 2 - 72px);
+        max-height: var(--book-height);
+        margin-top: 0;
+        transform: translateY(-50%);
+    }
 }
 
 .open-book-closing::backdrop {
@@ -46,8 +78,6 @@
 
 /* perspective is what makes the turning book look 3D */
 .open-book-stage {
-    --book-height: min(420px, 100dvh - 420px, 105vw);
-    --book-width: calc(var(--book-height) * 2 / 3);
     --book-depth: calc(var(--book-height) * var(--thickness));
     flex: none;
     width: var(--book-width);

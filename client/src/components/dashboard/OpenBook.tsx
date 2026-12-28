@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import ReadingProgress from "@/components/books/ReadingProgress";
+import MemberProgress from "@/components/clubs/MemberProgress";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import SpineFace from "@/components/dashboard/SpineFace";
 import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
 import { shelfNames } from "@/lib/books";
-import type { MyBook, ShelfName } from "@/types/book";
+import type { MyBook, ProgressUnit, ShelfName } from "@/types/book";
 import "./open-book.css";
 
 // Where the book ends up: in the middle, turned so you see the cover and a bit of the spine
@@ -21,7 +22,7 @@ interface OpenBookProps {
     onPutBack: () => void;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
-    onSaveProgress?: (page: number, totalPages: number) => Promise<void>;
+    onSaveProgress?: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
 }
 
 function OpenBook({
@@ -158,6 +159,10 @@ function OpenBook({
                         {book.author}
                         {book.pageCount && ` · ${book.pageCount} pages`}
                     </p>
+                    {/* Only a club's books have readers. open-book.css puts this next to the book on wide screens */}
+                    {book.readers && book.readers.length > 0 && (
+                        <MemberProgress readers={book.readers} className="open-book-readers" />
+                    )}
                     {onSaveProgress && book.shelf === "READING" && (
                         <div className="mt-4">
                             <ReadingProgress

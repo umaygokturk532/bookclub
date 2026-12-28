@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/api";
+import { describeProgress, hasStarted } from "@/lib/progress";
 import type {
     ClubDetails,
     ClubInvite,
@@ -22,12 +23,14 @@ export interface CreatedClub {
     inviteCode: string;
 }
 
-// "page 120 of 448", or null if you haven't started or have already finished
+// "Page 120 of 448" or "Chapter 12 of 24" for the first book,
+// or null if you haven't started or have already finished
 function getYourPlace(book?: CurrentBook) {
-    if (!book?.yourPage || book.finishedByYou) return null;
+    // ?? []: an older server doesn't send readers yet
+    const you = (book?.readers ?? []).find((reader) => reader.isYou);
+    if (!you || you.shelf === "FINISHED" || !hasStarted(you)) return null;
 
-    const total = book.yourTotalPages ?? book.pageCount;
-    return total ? `page ${book.yourPage} of ${total}` : `page ${book.yourPage}`;
+    return describeProgress(you.progress).text;
 }
 
 export async function getClubs(): Promise<ClubSummary[]> {

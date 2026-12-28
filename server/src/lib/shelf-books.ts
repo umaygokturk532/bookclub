@@ -1,11 +1,27 @@
-import type { Book } from "../generated/prisma/client.js";
-import { Shelf } from "../generated/prisma/enums.js";
+import type { Book, UserBook } from "../generated/prisma/client.js";
+import { ProgressUnit, Shelf } from "../generated/prisma/enums.js";
 import { prisma } from "./prisma.js";
 
 // Your own shelves and a club's shelves use these the same way
 
 export function isShelf(value: unknown): value is Shelf {
     return Object.values(Shelf).includes(value as Shelf);
+}
+
+export function isProgressUnit(value: unknown): value is ProgressUnit {
+    return Object.values(ProgressUnit).includes(value as ProgressUnit);
+}
+
+// Where someone is in a book. Your shelves and the club pages send it the same way.
+// pageCount is the book's own page count, used when you haven't typed how many pages your copy has
+export function toProgress(userBook: UserBook, pageCount: number | null) {
+    return {
+        unit: userBook.progressUnit,
+        currentPage: userBook.currentPage,
+        totalPages: userBook.totalPages ?? pageCount,
+        currentChapter: userBook.currentChapter,
+        totalChapters: userBook.totalChapters,
+    };
 }
 
 // What we send to the client for a book on a shelf

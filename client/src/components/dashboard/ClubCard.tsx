@@ -13,14 +13,15 @@ function formatMeeting(date: string) {
     });
 }
 
-// Gives back null if nobody has finished the book, or everyone has
-function getFinishMessage({ finishedCount, waitingFor, finishedByYou }: CurrentBook) {
-    if (!finishedCount || !waitingFor) return null;
+// Who finished the book. Gives back null if nobody has, or everyone has
+function getFinishers(book?: CurrentBook) {
+    // ?? []: an older server doesn't send readers yet, and then we show nothing
+    const readers = book?.readers ?? [];
+    const finished = readers.filter((reader) => reader.shelf === "FINISHED");
+    const stillReading = readers.length - finished.length;
 
-    if (finishedByYou) {
-        return `You finished it! Waiting for ${waitingFor} more.`;
-    }
-    return `${finishedCount} ${finishedCount === 1 ? "member" : "members"} finished it. ${waitingFor} still reading.`;
+    if (finished.length === 0 || stillReading === 0) return null;
+    return finished;
 }
 
 interface ClubCardProps {
@@ -31,7 +32,7 @@ function ClubCard({ club }: ClubCardProps) {
     const { currentBooks, line, members, nextMeeting, yourPlace } = club;
     const book = currentBooks.at(0);
     const otherBooks = currentBooks.length - 1;
-    const finishMessage = book && getFinishMessage(book);
+    const finishers = getFinishers(book);
     const otherMembers = members.length - MAX_AVATARS;
 
     return (
@@ -73,11 +74,19 @@ function ClubCard({ club }: ClubCardProps) {
                 </p>
             )}
 
-            {/* Who finished the book */}
-            {finishMessage && (
-                <p className="rounded-lg rounded-tl-none bg-secondary px-3 py-2 text-sm text-secondary-foreground">
-                    {finishMessage}
-                </p>
+            {/* Who finished the book: the first one's picture, and how many more */}
+            {finishers && (
+                <div className="flex items-center gap-2 text-sm">
+                    <span className="shrink-0" title={finishers[0].name} aria-hidden="true">
+                        <UserAvatar name={finishers[0].name} image={finishers[0].image} size="xs" />
+                    </span>
+                    <p>
+                        {/* The picture doesn't say who it is, so screen readers get the name */}
+                        <span className="sr-only">{finishers[0].name} </span>
+                        {finishers.length > 1 && `+ ${finishers.length - 1} more `}
+                        finished the book
+                    </p>
+                </div>
             )}
 
             {/* Favourite highlight or last comment */}

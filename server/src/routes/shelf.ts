@@ -1,10 +1,11 @@
 import { Router } from "express";
 import { updateClubShelves } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
-import { isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
+import { isProgressUnit, isShelf, readNewBook, toProgress, toShelfBook } from "../lib/shelf-books.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 
 const MAX_PAGES = 20000;
+const MAX_CHAPTERS = 2000;
 
 export const shelfRouter = Router();
 
@@ -22,8 +23,7 @@ shelfRouter.get("/", async (req, res) => {
     res.json(
         userBooks.map((userBook) => ({
             ...toShelfBook(userBook),
-            currentPage: userBook.currentPage,
-            totalPages: userBook.totalPages ?? userBook.book.pageCount,
+            progress: toProgress(userBook, userBook.book.pageCount),
         }))
     );
 });
@@ -81,16 +81,26 @@ shelfRouter.patch("/:bookId", async (req, res) => {
     res.status(204).end();
 });
 
-// PATCH /api/shelf/:bookId/progress — save the page you're on
+// PATCH /api/shelf/:bookId/progress — save the page or chapter you're on
 shelfRouter.patch("/:bookId/progress", async (req, res) => {
-    const { page, totalPages } = req.body ?? {};
+    const { unit, current, total } = req.body ?? {};
 
-    if (!Number.isInteger(totalPages) || totalPages < 1 || totalPages > MAX_PAGES) {
-        res.status(400).json({ error: "Type how many pages your book has." });
+    if (!isProgressUnit(unit)) {
+        res.status(400).json({ error: "Pick pages or chapters first." });
         return;
     }
-    if (!Number.isInteger(page) || page < 0 || page > totalPages) {
-        res.status(400).json({ error: `Type a page from 0 to ${totalPages}.` });
+
+    // The same checks for pages and chapters, only the words and the limit are different
+    const isPages = unit === "PAGES";
+    const word = isPages ? "page" : "chapter";
+    const max = isPages ? MAX_PAGES : MAX_CHAPTERS;
+
+    if (!Number.isInteger(total) || total < 1 || total > max) {
+        res.status(400).json({ error: `Type how many ${word}s your book has.` });
+        return;
+    }
+    if (!Number.isInteger(current) || current < 0 || current > total) {
+        res.status(400).json({ error: `Type a ${word} from 0 to ${total}.` });
         return;
     }
 
@@ -98,6 +108,7 @@ shelfRouter.patch("/:bookId/progress", async (req, res) => {
     const { bookId } = req.params;
     const userBook = await prisma.userBook.findUnique({
         where: { userId_bookId: { userId, bookId } },
+        include: { book: true },
     });
 
     if (!userBook || userBook.shelf !== "READING") {
@@ -105,19 +116,31 @@ shelfRouter.patch("/:bookId/progress", async (req, res) => {
         return;
     }
 
-    await prisma.userBook.update({
+    // With chapters, we guess the page too, so the page goals keep working.
+    // undefined tells Prisma to leave currentPage as it is when we don't know the page count
+    const pages = userBook.totalPages ?? userBook.book.pageCount;
+    const data = isPages
+        ? { progressUnit: unit, currentPage: current, totalPages: total }
+        : {
+              progressUnit: unit,
+              currentChapter: current,
+              totalChapters: total,
+              currentPage: pages ? Math.round((current / total) * pages) : undefined,
+          };
+
+    const saved = await prisma.userBook.update({
         where: { id: userBook.id },
-        data: { currentPage: page, totalPages },
+        data,
     });
 
     // Remember when you read these pages, for the reading goals
-    if (page !== userBook.currentPage) {
+    if (saved.currentPage !== userBook.currentPage) {
         await prisma.progressUpdate.create({
-            data: { userId, bookId, fromPage: userBook.currentPage, toPage: page },
+            data: { userId, bookId, fromPage: userBook.currentPage, toPage: saved.currentPage },
         });
     }
 
-    res.status(204).end();
+    res.json(toProgress(saved, userBook.book.pageCount));
 });
 
 // DELETE /api/shelf/:bookId — take a book off your shelves

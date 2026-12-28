@@ -2,7 +2,7 @@ import { fromNodeHeaders } from "better-auth/node";
 import { Router } from "express";
 import { auth } from "../lib/auth.js";
 import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
-import { addToMemberShelves, getFinishCounts, updateClubShelves } from "../lib/member-shelves.js";
+import { addToMemberShelves, getReaders, updateClubShelves } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { clubBooksRouter } from "./club-books.js";
@@ -97,8 +97,8 @@ clubsRouter.get("/", async (req, res) => {
             clubs.map(async (club) => {
                 const members = club.memberships.map((membership) => membership.user);
                 const books = club.books.map(({ book }) => book);
-                const getCounts = await getFinishCounts(
-                    members.map((member) => member.id),
+                const readersOf = await getReaders(
+                    club.id,
                     books.map((book) => book.id),
                     req.user!.id
                 );
@@ -108,7 +108,7 @@ clubsRouter.get("/", async (req, res) => {
                     name: club.name,
                     description: club.description,
                     members,
-                    currentBooks: books.map((book) => ({ ...book, ...getCounts(book.id) })),
+                    currentBooks: books.map((book) => ({ ...book, readers: readersOf(book.id) })),
                 };
             })
         )
