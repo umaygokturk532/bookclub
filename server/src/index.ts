@@ -5,6 +5,7 @@ import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { booksRouter } from "./routes/books.js";
 import { clubsRouter } from "./routes/clubs.js";
+import { goalsRouter } from "./routes/goals.js";
 import { shelfRouter } from "./routes/shelf.js";
 
 const app = express();
@@ -30,6 +31,8 @@ app.use("/api/books", booksRouter);
 app.use("/api/clubs", clubsRouter);
 
 app.use("/api/shelf", shelfRouter);
+
+app.use("/api/goals", goalsRouter);
 
 // Error handler: catches any error thrown in a route (must be LAST)
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {

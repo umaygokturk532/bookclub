@@ -29,10 +29,10 @@ Highlight Club is a full-stack web app for book clubs. Members create a group, i
 - Personal bookshelves with book search: to be read, reading now, finished
 - Dashboard with all your book clubs and bookshelves
 - Light and dark theme
+- Reading goals on the dashboard
+- Per-member reading progress
 
 **Coming next**
-- Reading goals on the dashboard (designed, not connected to real data yet)
-- Per-member reading progress
 - Chapter-anchored comments with threaded replies, and a chat for each book
 - Bookmarks, and meetings with RSVPs
 - Importing and sharing highlights from Kindle and other e-readers

@@ -8,8 +8,8 @@ export interface ShelfBook {
 
 export type ShelfName = "TO_READ" | "READING" | "FINISHED";
 
-// Do you count your progress in pages or in chapters?
-export type ProgressUnit = "PAGES" | "CHAPTERS";
+// Do you count your progress in pages, chapters or percent?
+export type ProgressUnit = "PAGES" | "CHAPTERS" | "PERCENT";
 
 // Where someone is in a book. A total of null means we don't know it
 export interface Progress {
@@ -18,6 +18,8 @@ export interface Progress {
     totalPages: number | null;
     currentChapter: number;
     totalChapters: number | null;
+    // From 0 to 100. Optional, because an older server doesn't send it yet
+    currentPercent?: number;
 }
 
 // A club member who has the book on their own shelves
@@ -36,6 +38,8 @@ export interface MyBook extends ShelfBook {
     shelf: ShelfName;
     // Only for your own shelves
     progress?: Progress;
+    // The chapter count most readers saved for this book, or null. Only for your own shelves
+    suggestedChapters?: number | null;
     // Only for a club's shelves
     readers?: Reader[];
 }

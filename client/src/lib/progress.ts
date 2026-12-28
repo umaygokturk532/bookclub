@@ -1,8 +1,14 @@
 import type { Progress, Reader } from "@/types/book";
 
-// Turns a Progress into numbers and a text like "Page 120 of 351" or "Chapter 12 of 24".
+// Turns a Progress into numbers and a text like "Page 120 of 351", "Chapter 12 of 24" or "43%".
 // Leave out unit to use the one the person saved. Give a unit to read the numbers saved for it
 export function describeProgress(progress: Progress, unit = progress.unit) {
+    if (unit === "PERCENT") {
+        // ?? 0: an older server doesn't send currentPercent yet
+        const current = progress.currentPercent ?? 0;
+        return { current, total: 100, percent: current, text: `${current}%` };
+    }
+
     const isPages = unit === "PAGES";
     const current = isPages ? progress.currentPage : progress.currentChapter;
     const total = isPages ? progress.totalPages : progress.totalChapters;
@@ -29,5 +35,6 @@ export function getEmptyProgress(pageCount: number | null): Progress {
         totalPages: pageCount,
         currentChapter: 0,
         totalChapters: null,
+        currentPercent: 0,
     };
 }

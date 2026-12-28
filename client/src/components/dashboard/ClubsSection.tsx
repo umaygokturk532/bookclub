@@ -13,9 +13,11 @@ import JoinClubModal from "@/components/clubs/JoinClubModal";
 
 interface ClubsSectionProps {
     onJoined: () => void;
+    // The dashboard changes this number after you change your books, so we load the clubs again
+    refreshKey: number;
 }
 
-function ClubsSection({ onJoined }: ClubsSectionProps) {
+function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
     // null means we're still waiting for the server
     const [clubs, setClubs] = useState<ClubSummary[] | null>(null);
     const [hasError, setHasError] = useState(false);
@@ -23,6 +25,7 @@ function ClubsSection({ onJoined }: ClubsSectionProps) {
     // Changing this number makes the effect below run again
     const [reloadCount, setReloadCount] = useState(0);
 
+    // Loading again keeps the old cards on the screen until the new ones arrive, so nothing flickers
     useEffect(() => {
         getClubs()
             .then((data) => {
@@ -30,7 +33,7 @@ function ClubsSection({ onJoined }: ClubsSectionProps) {
                 setHasError(false);
             })
             .catch(() => setHasError(true));
-    }, [reloadCount]);
+    }, [reloadCount, refreshKey]);
 
     function reloadClubs() {
         setReloadCount((count) => count + 1);

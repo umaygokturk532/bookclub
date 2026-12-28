@@ -40,9 +40,12 @@ interface BookshelvesSectionProps {
     note?: string;
     // Leave this out for your own shelves
     clubId?: string;
+    // Runs after a book was added, moved or removed, or progress was saved,
+    // so the dashboard can update the reading goal and the club cards
+    onChange?: () => void;
 }
 
-function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
+function BookshelvesSection({ title, note, clubId, onChange }: BookshelvesSectionProps) {
     // null means we're still waiting for the server
     const [books, setBooks] = useState<MyBook[] | null>(null);
     const [hasError, setHasError] = useState(false);
@@ -76,6 +79,7 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
             setBooks((current) =>
                 current!.map((b) => (b.externalId === book.externalId ? { ...b, id } : b))
             );
+            onChange?.();
         } catch (err) {
             // It didn't work, so take the book off the shelf again
             setBooks((current) => current!.filter((b) => b.externalId !== book.externalId));
@@ -108,8 +112,10 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
                 );
             }
 
-            // Load the club's books again, so "Reading together" shows who finished
-            if (clubId) loadBooks();
+            // Load the books again: in a club, "Reading together" shows who finished.
+            // On your own shelves, finishing or starting over changes the progress on the server
+            loadBooks();
+            onChange?.();
         } catch {
             // It didn't work, so put it back where it was
             setBooks(booksBefore);
@@ -120,6 +126,7 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
     async function handleRemove(book: MyBook) {
         await removeFromShelf(book.id, clubId);
         setBooks((current) => current!.filter((b) => b.id !== book.id));
+        onChange?.();
     }
 
     async function handleSaveProgress(
@@ -133,6 +140,7 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
         setBooks((shelfBooks) =>
             shelfBooks!.map((b) => (b.id === book.id ? { ...b, progress } : b))
         );
+        onChange?.();
     }
 
     function renderShelves() {

@@ -1,10 +1,11 @@
 /* Covers the whole screen, with a dark layer behind the book */
 .open-book {
     /* The book's size. It's here and not on the stage, because the members' list needs it too.
-       100dvh - 450px leaves room for the title and buttons on a 667px tall phone */
-    --book-height: min(420px, 100dvh - 450px, 105vw);
+       100dvh - 480px leaves room for the title, the progress box and the buttons on a 667px tall phone */
+    --book-height: min(420px, 100dvh - 480px, 105vw);
     --book-width: calc(var(--book-height) * 2 / 3);
-    --gap: 36px;
+    /* A smaller gap on phones, so there's more room. Wide screens get 36px below */
+    --gap: 24px;
     width: 100vw;
     max-width: none;
     height: 100dvh;
@@ -46,9 +47,21 @@
     overflow-y: auto;
 }
 
+/* On phones: if an error and both notes show at once, the details scroll,
+   so no button is ever cut off. Not on wide screens, where it would hide the members' list */
+@media (max-width: 899px) {
+    .open-book-details {
+        overflow-y: auto;
+    }
+}
+
 /* On wide screens it sits to the right of the book. "absolute" takes it out of the layout,
    so the book stays in the middle, where the animation expects it */
 @media (min-width: 900px) {
+    .open-book {
+        --gap: 36px;
+    }
+
     .open-book-readers {
         position: absolute;
         /* Up past the gap to the middle of the book, then half its own height back */

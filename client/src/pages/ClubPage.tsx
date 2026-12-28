@@ -7,6 +7,11 @@ import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
 import type { ClubDetails } from "@/types/club";
 
+// "Sunday Pages" becomes "Sunday Pages'", and "Book Lovers Club" becomes "Book Lovers Club's"
+function getPossessive(name: string) {
+    return name.toLowerCase().endsWith("s") ? `${name}'` : `${name}'s`;
+}
+
 function ClubPage() {
     // The id in the address: /clubs/:id
     const { id } = useParams();
@@ -61,8 +66,8 @@ function ClubPage() {
                     </header>
 
                     <BookshelvesSection
-                        title="Books"
-                        note="These books also go on every member's own shelves. A book moves to Finished when everyone has finished it."
+                        title={`${getPossessive(club.name)} bookshelves`}
+                        note="These shelves belong to the club. Only the club's books are here, and every member sees them. A book moves to Finished when everyone has finished it."
                         clubId={club.id}
                     />
                 </>

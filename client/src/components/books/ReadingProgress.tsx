@@ -1,8 +1,16 @@
 import { useState, type FormEvent } from "react";
+import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
 import type { MyBook, ProgressUnit } from "@/types/book";
+
+// The names on the tabs, and what the server calls them
+const unitNames: Record<string, ProgressUnit> = {
+    Pages: "PAGES",
+    Chapters: "CHAPTERS",
+    "%": "PERCENT",
+};
 
 interface ReadingProgressProps {
     book: MyBook;
@@ -18,25 +26,38 @@ function toText(number: number | null) {
 function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
     // A book you've just added has no progress yet
     const progress = book.progress ?? getEmptyProgress(book.pageCount);
+    // ?? null: an older server doesn't send suggestedChapters yet
+    const suggestedChapters = book.suggestedChapters ?? null;
+    // Only suggest a chapter count if you haven't saved your own
+    const showSuggestion = !progress.totalChapters && suggestedChapters !== null;
 
+    // The numbers to put in the inputs for one unit
+    const getInputs = (newUnit: ProgressUnit) => {
+        const numbers = describeProgress(progress, newUnit);
+        const total = newUnit === "CHAPTERS" && showSuggestion ? suggestedChapters : numbers.total;
+        return { current: toText(numbers.current), total: toText(total) };
+    };
+
+    // It opens on the unit you saved last
     const [unit, setUnit] = useState<ProgressUnit>(progress.unit);
-    const saved = describeProgress(progress, unit);
-    const [current, setCurrent] = useState(toText(saved.current));
-    const [total, setTotal] = useState(toText(saved.total));
+    const [current, setCurrent] = useState(() => getInputs(progress.unit).current);
+    const [total, setTotal] = useState(() => getInputs(progress.unit).total);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [askFinished, setAskFinished] = useState(false);
 
-    const isPages = unit === "PAGES";
-    const word = isPages ? "page" : "chapter";
+    const saved = describeProgress(progress, unit);
+    const isPercent = unit === "PERCENT";
+    const word = unit === "PAGES" ? "page" : "chapter";
+    const tabName = Object.keys(unitNames).find((name) => unitNames[name] === unit)!;
 
-    // Switching fills in the numbers you saved before for the other unit
-    function switchUnit() {
-        const newUnit = isPages ? "CHAPTERS" : "PAGES";
-        const numbers = describeProgress(progress, newUnit);
+    // Switching shows the numbers saved for that unit
+    function handleUnitChange(name: string) {
+        const newUnit = unitNames[name];
+        const inputs = getInputs(newUnit);
         setUnit(newUnit);
-        setCurrent(toText(numbers.current));
-        setTotal(toText(numbers.total));
+        setCurrent(inputs.current);
+        setTotal(inputs.total);
         setError("");
     }
 
@@ -44,21 +65,29 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
         e.preventDefault();
         setError("");
 
-        // Number("abc") is NaN, and isInteger says no to that
+        // Number("abc") is NaN, and isInteger says no to that.
+        // A percent is always out of 100, so it has no second input
         const currentNumber = Number(current);
-        const totalNumber = Number(total);
+        const totalNumber = isPercent ? 100 : Number(total);
 
-        if (!Number.isInteger(totalNumber) || totalNumber < 1) {
-            setError(`Type how many ${word}s your book has.`);
-            return;
-        }
-        if (!current.trim()) {
-            setError(`Type the ${word} you're on.`);
-            return;
-        }
-        if (!Number.isInteger(currentNumber) || currentNumber < 0 || currentNumber > totalNumber) {
-            setError(`Type a ${word} from 0 to ${totalNumber}.`);
-            return;
+        if (isPercent) {
+            if (!current.trim() || !Number.isInteger(currentNumber) || currentNumber < 0 || currentNumber > 100) {
+                setError("Type a percent from 0 to 100.");
+                return;
+            }
+        } else {
+            if (!Number.isInteger(totalNumber) || totalNumber < 1) {
+                setError(`Type how many ${word}s your book has.`);
+                return;
+            }
+            if (!current.trim()) {
+                setError(`Type the ${word} you're on.`);
+                return;
+            }
+            if (!Number.isInteger(currentNumber) || currentNumber < 0 || currentNumber > totalNumber) {
+                setError(`Type a ${word} from 0 to ${totalNumber}.`);
+                return;
+            }
         }
 
         setSaving(true);
@@ -76,7 +105,8 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
         return (
             <div className="rounded-xl bg-card p-4 text-card-foreground">
                 <p className="mb-3 font-semibold">
-                    You're on the last {word}! Did you finish it?
+                    {isPercent ? "You're at 100%!" : `You're on the last ${word}!`} Did you
+                    finish it?
                 </p>
                 <div className="flex justify-center gap-3">
                     <Button size="lg" onClick={onFinish}>
@@ -92,30 +122,68 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
 
     return (
         <form onSubmit={handleSubmit} className="rounded-xl bg-card p-4 text-card-foreground">
+            <div className="mb-3 flex justify-center">
+                <ToggleGroup
+                    label="Track by"
+                    options={Object.keys(unitNames)}
+                    value={tabName}
+                    onChange={handleUnitChange}
+                />
+            </div>
+
             <div className="flex items-center justify-center gap-2 text-sm">
-                <label htmlFor="current-progress">{isPages ? "Page" : "Chapter"}</label>
-                <Input
-                    id="current-progress"
-                    value={current}
-                    onChange={(e) => setCurrent(e.target.value)}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    className="h-9 w-16 text-center"
-                />
-                <label htmlFor="total-progress">of</label>
-                <Input
-                    id="total-progress"
-                    value={total}
-                    onChange={(e) => setTotal(e.target.value)}
-                    inputMode="numeric"
-                    autoComplete="off"
-                    aria-label={isPages ? "Pages in your book" : "Chapters in your book"}
-                    className="h-9 w-16 text-center"
-                />
+                {isPercent ? (
+                    <>
+                        <Input
+                            id="current-progress"
+                            value={current}
+                            onChange={(e) => setCurrent(e.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            aria-label="Percent read"
+                            className="h-9 w-16 text-center"
+                        />
+                        <span aria-hidden="true">%</span>
+                    </>
+                ) : (
+                    <>
+                        <label htmlFor="current-progress">{unit === "PAGES" ? "Page" : "Chapter"}</label>
+                        <Input
+                            id="current-progress"
+                            value={current}
+                            onChange={(e) => setCurrent(e.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            className="h-9 w-16 text-center"
+                        />
+                        <label htmlFor="total-progress">of</label>
+                        <Input
+                            id="total-progress"
+                            value={total}
+                            onChange={(e) => setTotal(e.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            aria-label={unit === "PAGES" ? "Pages in your book" : "Chapters in your book"}
+                            className="h-9 w-16 text-center"
+                        />
+                    </>
+                )}
                 <Button type="submit" size="lg" disabled={saving}>
                     {saving ? "Saving..." : "Save"}
                 </Button>
             </div>
+
+            {unit === "CHAPTERS" && showSuggestion && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                    Other readers say {suggestedChapters} chapters. Change it if yours is different.
+                </p>
+            )}
+            {/* Without a page count we can't turn chapters or percent into pages for the goal */}
+            {unit !== "PAGES" && !progress.totalPages && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                    Add the page count under Pages, so this counts toward your reading goal.
+                </p>
+            )}
 
             {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
@@ -128,14 +196,6 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
                 </div>
                 <span className="text-xs text-muted-foreground">{saved.percent}% read</span>
             </div>
-
-            <button
-                type="button"
-                className="mt-2 cursor-pointer text-xs text-muted-foreground underline hover:text-foreground"
-                onClick={switchUnit}
-            >
-                {isPages ? "Track by chapters instead" : "Track by pages instead"}
-            </button>
         </form>
     );
 }

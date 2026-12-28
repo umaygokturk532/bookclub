@@ -21,6 +21,29 @@ export function toProgress(userBook: UserBook, pageCount: number | null) {
         totalPages: userBook.totalPages ?? pageCount,
         currentChapter: userBook.currentChapter,
         totalChapters: userBook.totalChapters,
+        currentPercent: userBook.currentPercent,
+    };
+}
+
+// No website knows how many chapters a book has, so we learn it from readers.
+// Gives back a function with the chapter count most readers saved for a book, or null.
+// It only counts numbers, so nobody can see who typed them
+export async function getSuggestedChapters(bookIds: string[]) {
+    // One query for all the books: how many readers saved each chapter count for each book
+    const counts = await prisma.userBook.groupBy({
+        by: ["bookId", "totalChapters"],
+        where: { bookId: { in: bookIds }, totalChapters: { not: null } },
+        _count: { _all: true },
+    });
+
+    return (bookId: string) => {
+        let best: { chapters: number | null; readers: number } = { chapters: null, readers: 0 };
+        for (const row of counts) {
+            if (row.bookId === bookId && row._count._all > best.readers) {
+                best = { chapters: row.totalChapters, readers: row._count._all };
+            }
+        }
+        return best.chapters;
     };
 }
 

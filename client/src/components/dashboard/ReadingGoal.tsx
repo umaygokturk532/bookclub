@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Target } from "lucide-react";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import EmptyState from "@/components/dashboard/EmptyState";
 import GoalChart from "@/components/dashboard/GoalChart";
+import GoalModal from "@/components/dashboard/GoalModal";
 import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
+import { getGoals, saveGoal } from "@/lib/goals";
 import type { GoalPeriod, GoalUnit, ReadingGoals } from "@/types/goal";
 
 const units: GoalUnit[] = ["pages", "books"];
@@ -16,15 +18,79 @@ function formatAmount(amount: number, unit: GoalUnit) {
     return `${amount.toLocaleString("en")} ${word}`;
 }
 
-interface ReadingGoalProps {
-    goals: ReadingGoals | null;
+// No goals at all, and nothing read this year
+function isEmpty(goals: ReadingGoals) {
+    return units.every(
+        (unit) =>
+            periods.every((period) => goals[unit][period].target === null) &&
+            goals[unit].year.values.every((value) => !value)
+    );
 }
 
-function ReadingGoal({ goals }: ReadingGoalProps) {
+interface ReadingGoalProps {
+    // The dashboard changes this number after you change your books, so we load the goals again
+    refreshKey: number;
+}
+
+function ReadingGoal({ refreshKey }: ReadingGoalProps) {
     const [unit, setUnit] = useState<GoalUnit>("pages");
     const [period, setPeriod] = useState<GoalPeriod>("week");
+    // null means we're still waiting for the server
+    const [goals, setGoals] = useState<ReadingGoals | null>(null);
+    const [hasError, setHasError] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+
+    // Loading again keeps the old goals on the screen until the new ones arrive, so nothing flickers
+    const loadGoals = useCallback(() => {
+        return getGoals()
+            .then((data) => {
+                setGoals(data);
+                setHasError(false);
+            })
+            .catch(() => setHasError(true));
+    }, []);
+
+    useEffect(() => {
+        loadGoals();
+    }, [loadGoals, refreshKey]);
+
+    async function handleSave(newTarget: number | null) {
+        // If this fails, the modal shows the error and stays open
+        await saveGoal(unit, period, newTarget);
+        await loadGoals();
+        setIsEditing(false);
+    }
+
+    const modal = isEditing && goals && (
+        <GoalModal
+            unit={unit}
+            period={period}
+            target={goals[unit][period].target}
+            onSave={handleSave}
+            onClose={() => setIsEditing(false)}
+        />
+    );
+
+    if (hasError) {
+        return (
+            <DashboardSection title="Reading goal">
+                <div className="rounded-xl border border-border bg-card p-6 text-center">
+                    <p className="mb-4">We couldn't load your reading goal.</p>
+                    <Button size="lg" variant="outline" onClick={loadGoals}>Try again</Button>
+                </div>
+            </DashboardSection>
+        );
+    }
 
     if (!goals) {
+        return (
+            <DashboardSection title="Reading goal">
+                <div className="h-64 animate-pulse rounded-xl bg-secondary/60" aria-label="Loading" />
+            </DashboardSection>
+        );
+    }
+
+    if (isEmpty(goals)) {
         return (
             <DashboardSection title="Reading goal">
                 <EmptyState
@@ -32,8 +98,9 @@ function ReadingGoal({ goals }: ReadingGoalProps) {
                     title="Set your first reading goal"
                     description="Choose how many pages or books you want to read each week, month, or year."
                 >
-                    <Button size="lg" disabled>Set a goal</Button>
+                    <Button size="lg" onClick={() => setIsEditing(true)}>Set a goal</Button>
                 </EmptyState>
+                {modal}
             </DashboardSection>
         );
     }
@@ -93,17 +160,18 @@ function ReadingGoal({ goals }: ReadingGoalProps) {
                             {isReached && "You reached your goal! 🎉"}
                             {target && !isReached && `${formatAmount(target - done, unit)} to go`}
                         </p>
-                        <div className="flex gap-2">
-                            <Button size="lg" variant="outline" disabled>Log reading</Button>
-                            <Button size="lg" variant="ghost" disabled>
-                                {target ? "Edit goal" : "Set a goal"}
-                            </Button>
-                        </div>
+                        <Button size="lg" variant="ghost" onClick={() => setIsEditing(true)}>
+                            {target ? "Edit goal" : "Set a goal"}
+                        </Button>
                     </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                        Counts by itself from the progress you save on your books.
+                    </p>
                 </div>
 
                 <GoalChart period={period} values={values} />
             </div>
+            {modal}
         </DashboardSection>
     );
 }

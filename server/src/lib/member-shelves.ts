@@ -1,3 +1,4 @@
+import type { Prisma } from "../generated/prisma/client.js";
 import type { Shelf } from "../generated/prisma/enums.js";
 import { prisma } from "./prisma.js";
 import { toProgress } from "./shelf-books.js";
@@ -20,13 +21,66 @@ export async function addToMemberShelves(userIds: string[], bookId: string, shel
     }
 }
 
+// Moves a book on one person's own shelves, and keeps the reading goals right.
+// Your shelves, "Yes, I finished" and the club page all use this, so they work the same.
+// Gives back false if the book isn't on this person's shelves
+export async function moveOwnBook(userId: string, bookId: string, shelf: Shelf) {
+    const userBook = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId, bookId } },
+        include: { book: true },
+    });
+    if (!userBook) return false;
+
+    // Already there, for example finishing a finished book: nothing changes
+    if (userBook.shelf === shelf) return true;
+
+    // The new date puts the book at the end of its new shelf.
+    // finishedAt: null, because a book that isn't moving from Reading to Finished doesn't count
+    const data: Prisma.UserBookUpdateInput = { shelf, addedAt: new Date(), finishedAt: null };
+
+    // Only finishing a book you were reading counts for the goals.
+    // Books moved from "To read" were read before, so they don't count
+    if (userBook.shelf === "READING" && shelf === "FINISHED") {
+        data.finishedAt = new Date();
+
+        // The pages you didn't save yet count for today, and the progress goes to 100%
+        const pages = userBook.totalPages ?? userBook.book.pageCount;
+        if (pages) {
+            data.currentPage = pages;
+            if (userBook.currentPage < pages) {
+                await prisma.progressUpdate.create({
+                    data: { userId, bookId, fromPage: userBook.currentPage, toPage: pages },
+                });
+            }
+        }
+        if (userBook.totalChapters) data.currentChapter = userBook.totalChapters;
+        data.currentPercent = 100;
+    }
+
+    // Back to "To read" after finishing means starting over. No ProgressUpdate,
+    // so the pages you already read still count
+    if (userBook.shelf === "FINISHED" && shelf === "TO_READ") {
+        data.currentPage = 0;
+        data.currentChapter = 0;
+        data.currentPercent = 0;
+    }
+
+    await prisma.userBook.update({ where: { id: userBook.id }, data });
+    return true;
+}
+
 // Puts a book on one person's Finished shelf, wherever it was before
 export async function finishBook(userId: string, bookId: string) {
-    await prisma.userBook.upsert({
-        where: { userId_bookId: { userId, bookId } },
-        create: { userId, bookId, shelf: "FINISHED" },
-        update: { shelf: "FINISHED", addedAt: new Date() },
-    });
+    const isOnShelves = await moveOwnBook(userId, bookId, "FINISHED");
+
+    // You took it off your shelves before. It wasn't on Reading now, so it doesn't count.
+    // skipDuplicates: if it was added in the meantime, nothing happens
+    if (!isOnShelves) {
+        await prisma.userBook.createMany({
+            data: { userId, bookId, shelf: "FINISHED" },
+            skipDuplicates: true,
+        });
+    }
 }
 
 // How many members still have this book on "To be read" or "Reading now"

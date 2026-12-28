@@ -32,6 +32,7 @@ enum Shelf {
 enum ProgressUnit {
   PAGES
   CHAPTERS
+  PERCENT
 }
 
 // A book on someone's personal bookshelf
@@ -44,6 +45,8 @@ model UserBook {
   progressUnit   ProgressUnit @default(PAGES)
   currentChapter Int          @default(0)
   totalChapters  Int? // We don't know how many chapters a book has until you tell us
+  currentPercent Int          @default(0) // From 0 to 100. Always known, because a percent is out of 100
+  finishedAt     DateTime? // Only set when you finish it from Reading now. Books you read before stay empty
   userId         String
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   bookId         String
@@ -80,6 +83,7 @@ model User {
   memberships   Membership[]
   books         UserBook[]
   progress      ProgressUpdate[]
+  goals         ReadingGoal[]
 
   @@unique([email])
   @@map("user")
@@ -175,4 +179,30 @@ model ClubBook {
 
   @@unique([clubId, bookId])
   @@index([bookId])
+}
+
+enum GoalUnit {
+  PAGES
+  BOOKS
+}
+
+enum GoalPeriod {
+  WEEK
+  MONTH
+  YEAR
+}
+
+// How many pages or books someone wants to read each week, month or year
+model ReadingGoal {
+  id        String     @id @default(cuid())
+  unit      GoalUnit
+  period    GoalPeriod
+  target    Int
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One goal for each unit and period, for example one "pages each week" goal
+  @@unique([userId, unit, period])
 }
