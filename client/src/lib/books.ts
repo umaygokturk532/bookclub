@@ -35,6 +35,10 @@ export function removeFromShelf(bookId: string, clubId?: string) {
     return apiRequest(`${shelfPath(clubId)}/${bookId}`, "DELETE");
 }
 
+export function saveProgress(bookId: string, page: number, totalPages: number) {
+    return apiRequest(`/shelf/${bookId}/progress`, "PATCH", { page, totalPages });
+}
+
 // The shelf names on the buttons, and what the server calls them
 export const shelfNames: Record<string, ShelfName> = {
     "To read": "TO_READ",

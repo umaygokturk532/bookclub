@@ -1,6 +1,6 @@
-import type { MyBook, ShelfName } from "@/types/book";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import BookOnShelf from "@/components/dashboard/BookOnShelf";
+import type { MyBook, ShelfName } from "@/types/book";
 import "./bookcase.css";
 
 const SHELF_WIDTH = 100;
@@ -45,9 +45,18 @@ interface BookcaseProps {
     emptyMessage: string;
     onMove: (book: MyBook, shelf: ShelfName) => void;
     onRemove: (book: MyBook) => Promise<void>;
+    // Leave this out for a club, because everyone has their own page
+    onSaveProgress?: (book: MyBook, page: number, totalPages: number) => Promise<void>;
 }
 
-function Bookcase({ name, books, emptyMessage, onMove, onRemove }: BookcaseProps) {
+function Bookcase({
+    name,
+    books,
+    emptyMessage,
+    onMove,
+    onRemove,
+    onSaveProgress,
+}: BookcaseProps) {
     return (
         <div>
             <h3 className="mb-3 font-serif text-lg font-semibold">
@@ -70,6 +79,11 @@ function Bookcase({ name, books, emptyMessage, onMove, onRemove }: BookcaseProps
                                         leaning={isLeaning(shelf, index)}
                                         onMove={(newShelf) => onMove(book, newShelf)}
                                         onRemove={() => onRemove(book)}
+                                        onSaveProgress={
+                                            onSaveProgress &&
+                                            ((page, totalPages) =>
+                                                onSaveProgress(book, page, totalPages))
+                                        }
                                     />
                                 ))}
                             </div>

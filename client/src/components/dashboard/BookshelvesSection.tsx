@@ -5,7 +5,13 @@ import DashboardSection from "@/components/dashboard/DashboardSection";
 import SwipeRow from "@/components/dashboard/SwipeRow";
 import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
-import { addToShelf, getShelfBooks, moveToShelf, removeFromShelf } from "@/lib/books";
+import {
+    addToShelf,
+    getShelfBooks,
+    moveToShelf,
+    removeFromShelf,
+    saveProgress,
+} from "@/lib/books";
 import { bookOrders, getSavedOrder, saveOrder, sortBooks, type BookOrder } from "@/lib/sort-books";
 import type { FoundBook, MyBook, ShelfName } from "@/types/book";
 
@@ -112,6 +118,13 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
         setBooks((current) => current!.filter((b) => b.id !== book.id));
     }
 
+    async function handleSaveProgress(book: MyBook, page: number, totalPages: number) {
+        await saveProgress(book.id, page, totalPages);
+        setBooks((current) =>
+            current!.map((b) => (b.id === book.id ? { ...b, currentPage: page, totalPages } : b))
+        );
+    }
+
     function renderShelves() {
         if (hasError) {
             return (
@@ -136,6 +149,7 @@ function BookshelvesSection({ title, note, clubId }: BookshelvesSectionProps) {
                         emptyMessage={emptyMessage}
                         onMove={handleMove}
                         onRemove={handleRemove}
+                        onSaveProgress={clubId ? undefined : handleSaveProgress}
                     />
                 ))}
             </SwipeRow>

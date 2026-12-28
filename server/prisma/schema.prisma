@@ -10,15 +10,16 @@ datasource db {
 }
 
 model Book {
-  id         String     @id @default(cuid())
+  id         String           @id @default(cuid())
   title      String
   author     String
   coverUrl   String?
-  externalId String?    @unique // The book's ID on Open Library
+  externalId String?          @unique // The book's ID on Hardcover
   pageCount  Int?
-  createdAt  DateTime   @default(now())
+  createdAt  DateTime         @default(now())
   shelves    UserBook[]
   clubs      ClubBook[]
+  progress   ProgressUpdate[]
 }
 
 enum Shelf {
@@ -29,30 +30,47 @@ enum Shelf {
 
 // A book on someone's personal bookshelf
 model UserBook {
-  id      String   @id @default(cuid())
-  shelf   Shelf
-  addedAt DateTime @default(now())
-  userId  String
-  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  bookId  String
-  book    Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  id          String   @id @default(cuid())
+  shelf       Shelf
+  addedAt     DateTime @default(now())
+  currentPage Int      @default(0)
+  totalPages  Int? // Your own copy can have more or fewer pages than Book.pageCount
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId      String
+  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@unique([userId, bookId])
   @@index([bookId])
 }
 
+// One line for every time someone saves their page. We'll use the dates for the reading goals
+model ProgressUpdate {
+  id        String   @id @default(cuid())
+  fromPage  Int
+  toPage    Int
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
 model User {
-  id            String       @id
+  id            String           @id
   name          String
   email         String
-  emailVerified Boolean      @default(false)
+  emailVerified Boolean          @default(false)
   image         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
   sessions      Session[]
   accounts      Account[]
   memberships   Membership[]
   books         UserBook[]
+  progress      ProgressUpdate[]
 
   @@unique([email])
   @@map("user")

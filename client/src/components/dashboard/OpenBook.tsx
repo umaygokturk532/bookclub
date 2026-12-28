@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import ReadingProgress from "@/components/books/ReadingProgress";
 import ConfirmModal from "@/components/ConfirmModal";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import SpineFace from "@/components/dashboard/SpineFace";
@@ -20,9 +21,18 @@ interface OpenBookProps {
     onPutBack: () => void;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
+    onSaveProgress?: (page: number, totalPages: number) => Promise<void>;
 }
 
-function OpenBook({ book, spineRef, angle, onPutBack, onMove, onRemove }: OpenBookProps) {
+function OpenBook({
+    book,
+    spineRef,
+    angle,
+    onPutBack,
+    onMove,
+    onRemove,
+    onSaveProgress,
+}: OpenBookProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const stageRef = useRef<HTMLDivElement>(null);
     const bookRef = useRef<HTMLDivElement>(null);
@@ -148,6 +158,15 @@ function OpenBook({ book, spineRef, angle, onPutBack, onMove, onRemove }: OpenBo
                         {book.author}
                         {book.pageCount && ` · ${book.pageCount} pages`}
                     </p>
+                    {onSaveProgress && book.shelf === "READING" && (
+                        <div className="mt-4">
+                            <ReadingProgress
+                                book={book}
+                                onSave={onSaveProgress}
+                                onFinish={() => onMove("FINISHED")}
+                            />
+                        </div>
+                    )}
                     <div className="mt-4 flex justify-center">
                         <ToggleGroup
                             label="Move to another shelf"

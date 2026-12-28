@@ -19,6 +19,9 @@ export interface CurrentBook extends ShelfBook {
     finishedCount: number;
     waitingFor: number;
     finishedByYou: boolean;
+    yourPage: number;
+    // null means your copy has as many pages as the book itself
+    yourTotalPages: number | null;
 }
 
 export interface ClubSummary {
@@ -27,7 +30,7 @@ export interface ClubSummary {
     description: string | null;
     // Every book the club is reading, the most recently active one first
     currentBooks: CurrentBook[];
-    // Where you are in the first book, for example "chapter 20 of 24"
+    // Where you are in the first book, for example "page 120 of 448"
     yourPlace: string | null;
     line: ClubLine | null;
     members: ClubMember[];

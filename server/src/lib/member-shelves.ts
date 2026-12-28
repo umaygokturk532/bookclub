@@ -60,22 +60,25 @@ export async function updateClubShelves(where: { bookId: string } | { clubId: st
     }
 }
 
-// For the club cards: who has finished these books, and who hasn't yet?
+// For the club cards: how many members finished these books, and which page are you on?
 export async function getFinishCounts(memberIds: string[], bookIds: string[], yourId: string) {
     const copies = await prisma.userBook.findMany({
         where: { userId: { in: memberIds }, bookId: { in: bookIds } },
-        select: { userId: true, bookId: true, shelf: true },
+        select: { userId: true, bookId: true, shelf: true, currentPage: true, totalPages: true },
     });
 
     // Gives back a function, so we can ask for one book at a time
     return (bookId: string) => {
         const bookCopies = copies.filter((copy) => copy.bookId === bookId);
         const finished = bookCopies.filter((copy) => copy.shelf === "FINISHED");
+        const yours = bookCopies.find((copy) => copy.userId === yourId);
 
         return {
             finishedCount: finished.length,
             waitingFor: bookCopies.length - finished.length,
-            finishedByYou: finished.some((copy) => copy.userId === yourId),
+            finishedByYou: yours?.shelf === "FINISHED",
+            yourPage: yours?.currentPage ?? 0,
+            yourTotalPages: yours?.totalPages ?? null,
         };
     };
 }

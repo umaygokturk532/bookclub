@@ -46,7 +46,7 @@
 
 /* perspective is what makes the turning book look 3D */
 .open-book-stage {
-    --book-height: min(420px, 58dvh, 105vw);
+    --book-height: min(420px, 100dvh - 420px, 105vw);
     --book-width: calc(var(--book-height) * 2 / 3);
     --book-depth: calc(var(--book-height) * var(--thickness));
     flex: none;
