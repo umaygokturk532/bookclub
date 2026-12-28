@@ -83,21 +83,28 @@ clubBooksRouter.patch("/:id/books/:bookId", async (req, res) => {
         return;
     }
 
-    const isFinishing = shelf === "FINISHED";
-    const clubShelf = isFinishing ? "READING" : shelf;
-
-    const { count } = await prisma.clubBook.updateMany({
-        where: { clubId: id, bookId },
-        data: { shelf: clubShelf, addedAt: new Date() },
+    const clubBook = await prisma.clubBook.findUnique({
+        where: { clubId_bookId: { clubId: id, bookId } },
     });
 
-    if (count === 0) {
+    if (!clubBook) {
         res.status(404).json({ error: "Your club doesn't have this book." });
         return;
     }
 
+    const isFinishing = shelf === "FINISHED";
+    const clubShelf = isFinishing ? "READING" : shelf;
+
+    await prisma.clubBook.update({
+        where: { id: clubBook.id },
+        data: { shelf: clubShelf, addedAt: new Date() },
+    });
+
     if (isFinishing) await finishBook(req.user!.id, bookId);
-    await addToMemberShelves(await getMemberIds(id), bookId, clubShelf);
+    // Only when the club's shelf changes. Otherwise a member who removed the book gets it back
+    if (clubBook.shelf !== clubShelf) {
+        await addToMemberShelves(await getMemberIds(id), bookId, clubShelf);
+    }
     if (isFinishing) await updateClubShelves({ bookId });
 
     // How many members the club is still waiting for

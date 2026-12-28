@@ -15,7 +15,7 @@ function formatMeeting(date: string) {
 
 // Gives back null if nobody has finished the book, or everyone has
 function getFinishMessage({ finishedCount, waitingFor, finishedByYou }: CurrentBook) {
-    if (finishedCount === 0 || waitingFor === 0) return null;
+    if (!finishedCount || !waitingFor) return null;
 
     if (finishedByYou) {
         return `You finished it! Waiting for ${waitingFor} more.`;
