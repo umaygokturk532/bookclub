@@ -45,13 +45,17 @@ interface BookcaseProps {
     emptyMessage: string;
     onMove: (book: MyBook, shelf: ShelfName) => void;
     onRemove: (book: MyBook) => Promise<void>;
-    // Leave this out for a club, because everyone has their own page
-    onSaveProgress?: (
+    // Saves YOUR OWN progress, also on a club's shelves
+    onSaveProgress: (
         book: MyBook,
         unit: ProgressUnit,
         current: number,
         total: number
     ) => Promise<void>;
+    // Finishing your own copy of a book you were reading. See handleFinish in BookshelvesSection
+    onFinish: (book: MyBook, viaClubButton: boolean) => Promise<(() => void) | null>;
+    // A club's shelves show other button texts in the open book
+    isClub: boolean;
 }
 
 function Bookcase({
@@ -61,6 +65,8 @@ function Bookcase({
     onMove,
     onRemove,
     onSaveProgress,
+    onFinish,
+    isClub,
 }: BookcaseProps) {
     return (
         <div>
@@ -82,13 +88,13 @@ function Bookcase({
                                         key={book.id}
                                         book={book}
                                         leaning={isLeaning(shelf, index)}
+                                        isClub={isClub}
                                         onMove={(newShelf) => onMove(book, newShelf)}
                                         onRemove={() => onRemove(book)}
-                                        onSaveProgress={
-                                            onSaveProgress &&
-                                            ((unit, current, total) =>
-                                                onSaveProgress(book, unit, current, total))
+                                        onSaveProgress={(unit, current, total) =>
+                                            onSaveProgress(book, unit, current, total)
                                         }
+                                        onFinish={(viaClubButton) => onFinish(book, viaClubButton)}
                                     />
                                 ))}
                             </div>

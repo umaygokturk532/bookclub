@@ -65,11 +65,16 @@ function ClubPage() {
                         </div>
                     </header>
 
-                    <BookshelvesSection
-                        title={`${getPossessive(club.name)} bookshelves`}
-                        note="These shelves belong to the club. Only the club's books are here, and every member sees them. A book moves to Finished when everyone has finished it."
-                        clubId={club.id}
-                    />
+                    {/* "Reading together" and the bookshelves are two sections. They use the same
+                        books, so BookshelvesSection shows both. gap-14 is the same space as on the dashboard */}
+                    <div className="flex flex-col gap-14">
+                        <BookshelvesSection
+                            title={`${getPossessive(club.name)} bookshelves`}
+                            note="These shelves belong to the club. Only the club's books are here, and every member sees them. A book moves to Finished when everyone has finished it."
+                            clubId={club.id}
+                            clubName={club.name}
+                        />
+                    </div>
                 </>
             )}
         </div>

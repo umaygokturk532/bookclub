@@ -38,23 +38,25 @@ export async function moveOwnBook(userId: string, bookId: string, shelf: Shelf) 
     // finishedAt: null, because a book that isn't moving from Reading to Finished doesn't count
     const data: Prisma.UserBookUpdateInput = { shelf, addedAt: new Date(), finishedAt: null };
 
-    // Only finishing a book you were reading counts for the goals.
-    // Books moved from "To read" were read before, so they don't count
-    if (userBook.shelf === "READING" && shelf === "FINISHED") {
-        data.finishedAt = new Date();
-
-        // The pages you didn't save yet count for today, and the progress goes to 100%
+    if (shelf === "FINISHED") {
+        // A finished book is always at 100%, wherever it came from
         const pages = userBook.totalPages ?? userBook.book.pageCount;
-        if (pages) {
-            data.currentPage = pages;
-            if (userBook.currentPage < pages) {
+        if (pages) data.currentPage = pages;
+        if (userBook.totalChapters) data.currentChapter = userBook.totalChapters;
+        data.currentPercent = 100;
+
+        // Only finishing a book you were reading counts for the goals.
+        // Books moved from "To read" were read before, so they get no date and no pages
+        if (userBook.shelf === "READING") {
+            data.finishedAt = new Date();
+
+            // The pages you didn't save yet count for today
+            if (pages && userBook.currentPage < pages) {
                 await prisma.progressUpdate.create({
                     data: { userId, bookId, fromPage: userBook.currentPage, toPage: pages },
                 });
             }
         }
-        if (userBook.totalChapters) data.currentChapter = userBook.totalChapters;
-        data.currentPercent = 100;
     }
 
     // Back to "To read" after finishing means starting over. No ProgressUpdate,
@@ -73,11 +75,22 @@ export async function moveOwnBook(userId: string, bookId: string, shelf: Shelf) 
 export async function finishBook(userId: string, bookId: string) {
     const isOnShelves = await moveOwnBook(userId, bookId, "FINISHED");
 
-    // You took it off your shelves before. It wasn't on Reading now, so it doesn't count.
+    // You took it off your shelves before. It wasn't on Reading now, so it doesn't count,
+    // but it's saved as 100% like every finished book. We only know the book's own page count.
     // skipDuplicates: if it was added in the meantime, nothing happens
     if (!isOnShelves) {
+        const book = await prisma.book.findUnique({
+            where: { id: bookId },
+            select: { pageCount: true },
+        });
         await prisma.userBook.createMany({
-            data: { userId, bookId, shelf: "FINISHED" },
+            data: {
+                userId,
+                bookId,
+                shelf: "FINISHED",
+                currentPage: book?.pageCount ?? 0,
+                currentPercent: 100,
+            },
             skipDuplicates: true,
         });
     }

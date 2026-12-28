@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 interface ModalProps {
     title: string;
     description?: string;
+    // Changes the title's size, for example for a big celebration title
+    titleClassName?: string;
     onClose: () => void;
     children: ReactNode;
 }
 
-function Modal({ title, description, onClose, children }: ModalProps) {
+function Modal({ title, description, titleClassName = "text-xl", onClose, children }: ModalProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -34,7 +36,7 @@ function Modal({ title, description, onClose, children }: ModalProps) {
             }}
         >
             <div className="p-6">
-                <h2 id={titleId} className="pr-8 font-serif text-xl font-bold">
+                <h2 id={titleId} className={`pr-8 font-serif font-bold ${titleClassName}`}>
                     {title}
                 </h2>
                 {description && (

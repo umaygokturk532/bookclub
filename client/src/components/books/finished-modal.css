@@ -1,0 +1,40 @@
+/* Light confetti that falls once and disappears. It covers the screen but never blocks clicks */
+.confetti {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+/* Each piece starts just above the screen. Its place, colour, delay and drift come from FinishedModal */
+.confetti-piece {
+    position: absolute;
+    top: -16px;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    /* Invisible while it waits for its delay, and after it has fallen */
+    opacity: 0;
+    animation: confetti-fall 2.4s ease-in forwards;
+}
+
+@keyframes confetti-fall {
+    0% {
+        opacity: 1;
+        transform: translate(0, 0) rotate(0deg);
+    }
+    75% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translate(var(--drift), 100vh) rotate(540deg);
+    }
+}
+
+/* No confetti for people who asked for less motion */
+@media (prefers-reduced-motion: reduce) {
+    .confetti {
+        display: none;
+    }
+}

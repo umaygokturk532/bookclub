@@ -1,5 +1,6 @@
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
+import DashboardSection from "@/components/dashboard/DashboardSection";
 import type { MyBook, Reader } from "@/types/book";
 
 interface AvatarRowProps {
@@ -44,8 +45,7 @@ function ReadingTogether({ books }: ReadingTogetherProps) {
     if (currentBooks.length === 0) return null;
 
     return (
-        <div className="mb-8">
-            <h3 className="mb-3 font-serif text-lg font-semibold">Reading together</h3>
+        <DashboardSection title="Reading together">
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {currentBooks.map((book) => {
                     // ?? []: a book you've just added has no readers until we load the books again
@@ -75,7 +75,7 @@ function ReadingTogether({ books }: ReadingTogetherProps) {
                     );
                 })}
             </ul>
-        </div>
+        </DashboardSection>
     );
 }
 

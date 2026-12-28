@@ -1,8 +1,9 @@
 /* Covers the whole screen, with a dark layer behind the book */
 .open-book {
     /* The book's size. It's here and not on the stage, because the members' list needs it too.
-       100dvh - 480px leaves room for the title, the progress box and the buttons on a 667px tall phone */
-    --book-height: min(420px, 100dvh - 480px, 105vw);
+       100dvh - 490px leaves room for the move buttons above the book, and the title,
+       the progress box and the remove link below it, on a 667px tall phone */
+    --book-height: min(420px, 100dvh - 490px, 105vw);
     --book-width: calc(var(--book-height) * 2 / 3);
     /* A smaller gap on phones, so there's more room. Wide screens get 36px below */
     --gap: 24px;
@@ -37,7 +38,18 @@
     min-height: 0;
     color: #fffcf5;
     text-align: center;
+}
+
+/* The buttons above the book, the X and the details fade in after the book comes out */
+.open-book-moves,
+.open-book-close,
+.open-book-details {
     animation: open-book-fade 0.4s 0.6s both;
+}
+
+.open-book-moves {
+    flex: none;
+    text-align: center;
 }
 
 /* The members' progress. On phones it sits under the title and scrolls if it's long */
@@ -79,6 +91,9 @@
     transition: opacity 0.6s 0.15s;
 }
 
+/* Hidden, but still taking up their space, so the book doesn't jump while it goes back */
+.open-book-closing .open-book-moves,
+.open-book-closing .open-book-close,
 .open-book-closing .open-book-details {
     visibility: hidden;
 }
@@ -146,6 +161,8 @@
 @media (prefers-reduced-motion: reduce) {
 
     .open-book::backdrop,
+    .open-book-moves,
+    .open-book-close,
     .open-book-details {
         animation: none;
     }

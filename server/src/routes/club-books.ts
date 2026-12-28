@@ -7,7 +7,7 @@ import {
     updateClubShelves,
 } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
-import { isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
+import { getSuggestedChapters, isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
 
 // clubs.ts uses this router after requireAuth, so everyone here is logged in
 export const clubBooksRouter = Router();
@@ -42,17 +42,17 @@ clubBooksRouter.get("/:id/books", async (req, res) => {
         include: { book: true },
     });
 
-    // Every book also gets the members who have it on their own shelves, and how far they are
-    const readersOf = await getReaders(
-        req.params.id,
-        clubBooks.map((clubBook) => clubBook.bookId),
-        req.user!.id
-    );
+    // Every book also gets the members who have it on their own shelves, and how far they are.
+    // suggestedChapters is for saving your own progress from the club page
+    const bookIds = clubBooks.map((clubBook) => clubBook.bookId);
+    const readersOf = await getReaders(req.params.id, bookIds, req.user!.id);
+    const suggestedChapters = await getSuggestedChapters(bookIds);
 
     res.json(
         clubBooks.map((clubBook) => ({
             ...toShelfBook(clubBook),
             readers: readersOf(clubBook.bookId),
+            suggestedChapters: suggestedChapters(clubBook.bookId),
         }))
     );
 });

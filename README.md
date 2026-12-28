@@ -16,7 +16,7 @@
 
 Highlight Club is a full-stack web app for book clubs. Members create a group, invite friends, keep track of what everyone is reading, and talk about it chapter by chapter. Its signature feature, still to come, is importing highlights from Kindle and other e-readers and sharing them with the club.
 
-> Work in progress: you can sign up, create a book club, invite friends and share books. Reading progress and discussions are being built next.
+> Work in progress: you can sign up, create a book club, invite friends and share books. Discussions and highlights are being built next.
 
 ## Features
 

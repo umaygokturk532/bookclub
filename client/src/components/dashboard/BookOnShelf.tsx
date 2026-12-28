@@ -9,17 +9,21 @@ const LEAN_ANGLE = -6;
 interface BookOnShelfProps {
     book: MyBook;
     leaning: boolean;
+    isClub: boolean;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
-    onSaveProgress?: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
+    onSaveProgress: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
+    onFinish: (viaClubButton: boolean) => Promise<(() => void) | null>;
 }
 
 function BookOnShelf({
     book,
     leaning,
+    isClub,
     onMove,
     onRemove,
     onSaveProgress,
+    onFinish,
 }: BookOnShelfProps) {
     const spineRef = useRef<HTMLButtonElement>(null);
     const [isOut, setIsOut] = useState(false);
@@ -52,9 +56,11 @@ function BookOnShelf({
                     spineRef={spineRef}
                     angle={leaning ? LEAN_ANGLE : 0}
                     onPutBack={() => setIsOut(false)}
+                    isClub={isClub}
                     onMove={onMove}
                     onRemove={onRemove}
                     onSaveProgress={onSaveProgress}
+                    onFinish={onFinish}
                 />
             )}
         </div>

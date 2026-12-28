@@ -40,9 +40,9 @@ export function saveProgress(bookId: string, unit: ProgressUnit, current: number
     return apiRequest<Progress>(`/shelf/${bookId}/progress`, "PATCH", { unit, current, total });
 }
 
-// The shelf names on the buttons, and what the server calls them
-export const shelfNames: Record<string, ShelfName> = {
-    "To read": "TO_READ",
-    "Reading now": "READING",
-    Finished: "FINISHED",
+// The names of the shelves, the same on the bookcases and on the open book's buttons
+export const shelfTitles: Record<ShelfName, string> = {
+    TO_READ: "To be read",
+    READING: "Reading now",
+    FINISHED: "Finished",
 };
