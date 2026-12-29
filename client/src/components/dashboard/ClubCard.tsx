@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { MessageCircle } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import type { ClubSummary, CurrentBook } from "@/types/club";
@@ -26,9 +27,11 @@ function getFinishers(book?: CurrentBook) {
 
 interface ClubCardProps {
     club: ClubSummary;
+    // How many new comments there are in this club's discussions. 0 shows nothing
+    newComments?: number;
 }
 
-function ClubCard({ club }: ClubCardProps) {
+function ClubCard({ club, newComments = 0 }: ClubCardProps) {
     const { currentBooks, line, members, nextMeeting, yourPlace } = club;
     const book = currentBooks.at(0);
     const otherBooks = currentBooks.length - 1;
@@ -38,9 +41,24 @@ function ClubCard({ club }: ClubCardProps) {
     return (
         <Link
             to={`/clubs/${club.id}`}
-            className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg"
+            className="relative flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg"
         >
-            <h3 className="font-serif text-lg leading-tight font-semibold">{club.name}</h3>
+            {/* A bubble like in a messaging app, half over the top right corner.
+                The card stays one link: the club's page shows which books have new comments */}
+            {newComments > 0 && (
+                <span className="absolute -top-2.5 -right-2.5 flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-md ring-2 ring-background">
+                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span aria-hidden="true">{newComments > 9 ? "9+" : newComments}</span>
+                    <span className="sr-only">
+                        {newComments === 1 ? "1 new comment" : `${newComments} new comments`}
+                    </span>
+                </span>
+            )}
+
+            {/* pr-8 keeps a long name from going under the bubble */}
+            <h3 className={`font-serif text-lg leading-tight font-semibold ${newComments > 0 ? "pr-8" : ""}`}>
+                {club.name}
+            </h3>
 
             {/* Current book */}
             {book ? (

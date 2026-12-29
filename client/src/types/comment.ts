@@ -23,14 +23,22 @@ export interface CommentReply {
     createdAt: string;
     editedAt: string | null;
     text: string;
+    // The reply it answers, or null (or missing, from an older server) for the comment at the top
+    replyToId?: string | null;
+    // Someone else wrote it after you last looked. Optional, because an older server doesn't send it
+    isNew?: boolean;
 }
 
 // A comment in a club's discussion of a book. A hidden one (a spoiler you haven't
 // reached) comes without its text and replies: the server leaves them out
-export interface BookComment extends Omit<CommentReply, "text"> {
+export interface BookComment extends Omit<CommentReply, "text" | "replyToId"> {
     place: CommentPlace | null;
     isHidden: boolean;
     replyCount: number;
+    // The newest time in the whole chain, also replies you can't see
+    latestAt?: string;
+    // A reply in the chain is new. Also sent for hidden comments, without saying anything else
+    hasNewReplies?: boolean;
     text?: string;
     replies?: CommentReply[];
 }

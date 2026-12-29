@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { EyeOff } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import UserAvatar from "@/components/UserAvatar";
@@ -8,22 +8,38 @@ import { deleteComment, describePlace, editComment, formatTimeAgo, getComment, p
 import type { ProgressUnit } from "@/types/book";
 import type { BookComment, CommentPlace, CommentReply } from "@/types/comment";
 
-// Small, quiet text buttons under a comment
+// Flat text buttons under a comment. min-h-9 makes them easy to tap on a phone
 const textButton =
-    "cursor-pointer rounded px-1 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring";
+    "inline-flex min-h-9 cursor-pointer items-center rounded-md px-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+
+// How many replies show before "Show 5 more replies"
+const FIRST_REPLIES = 3;
+
+// The key for "answers the comment at the top" in the map of answers
+const TOP = "top";
 
 // "Page 144" or "The end", with a capital letter for the small line
 function capitalize(text: string) {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+// The small "New" pill next to the time
+function NewPill() {
+    return (
+        <span className="ml-1.5 inline-block rounded-full bg-primary px-1.5 py-px align-middle text-[11px] font-semibold text-primary-foreground">
+            New
+        </span>
+    );
+}
+
 interface MetaProps {
     item: CommentReply | BookComment;
     place?: CommentPlace | null;
+    isNew: boolean;
 }
 
-// "Sam  Page 144 · 2 hours ago · edited"
-function Meta({ item, place }: MetaProps) {
+// "Sam  Page 144 · 2 hours ago · edited  [New]"
+function Meta({ item, place, isNew }: MetaProps) {
     const parts = [
         place ? capitalize(describePlace(place)) : null,
         formatTimeAgo(item.createdAt),
@@ -37,8 +53,28 @@ function Meta({ item, place }: MetaProps) {
             <span className="text-xs text-muted-foreground">
                 <time dateTime={item.createdAt}>{parts.join(" · ")}</time>
             </span>
+            {isNew && <NewPill />}
         </p>
     );
+}
+
+// Which replies answer which. Every reply goes under the reply it answers, or under TOP.
+// If the reply it answered was deleted, the server already moved it to the top
+function getAnswers(replies: CommentReply[]) {
+    const ids = new Set(replies.map((reply) => reply.id));
+    const answers = new Map<string, CommentReply[]>();
+
+    // The replies come oldest first, so every list of answers is oldest first too
+    for (const reply of replies) {
+        const key = reply.replyToId && ids.has(reply.replyToId) ? reply.replyToId : TOP;
+        answers.set(key, [...(answers.get(key) ?? []), reply]);
+    }
+    return answers;
+}
+
+// All the replies in the order they're shown: each one, then its answers
+function getShownOrder(answers: Map<string, CommentReply[]>, key = TOP): CommentReply[] {
+    return (answers.get(key) ?? []).flatMap((reply) => [reply, ...getShownOrder(answers, reply.id)]);
 }
 
 // What we're about to delete: the comment itself, or one of its replies
@@ -50,6 +86,8 @@ interface CommentItemProps {
     bookId: string;
     // True if you don't have the book on your shelves, or it's on To be read
     notStarted: boolean;
+    // Comments and replies that were new when you opened the page
+    newIds: Set<string>;
     getStartPlace: (unit: ProgressUnit) => StartPlace;
     // After "Show it": the comment with its text, until you leave the page
     onReveal: (comment: BookComment) => void;
@@ -58,25 +96,54 @@ interface CommentItemProps {
     onRemove: () => void;
 }
 
-// One comment in the discussion, with its replies under it
+// One comment in the discussion, with its chain of replies under it
 function CommentItem({
     comment,
     clubId,
     bookId,
     notStarted,
+    newIds,
     getStartPlace,
     onReveal,
     onUpdate,
     onRemove,
 }: CommentItemProps) {
     const [isEditing, setIsEditing] = useState(false);
-    const [isReplying, setIsReplying] = useState(false);
+    // Where the reply box is open: TOP for the comment, or a reply's id. Only one at a time
+    const [replyingTo, setReplyingTo] = useState<string | null>(null);
     const [editingReplyId, setEditingReplyId] = useState<string | null>(null);
     const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
     const [askSpoiler, setAskSpoiler] = useState(false);
     const [revealError, setRevealError] = useState("");
+    const [showAll, setShowAll] = useState(false);
+    // Replies you wrote on this page. They always show, also when the others are folded away
+    const [yourNewReplies, setYourNewReplies] = useState<string[]>([]);
+
     const replies = comment.replies ?? [];
     const name = comment.writer.name;
+    const byId = new Map(replies.map((reply) => [reply.id, reply]));
+    const answers = getAnswers(replies);
+    const order = getShownOrder(answers);
+
+    // With more than 3 replies, only the first 3 show, plus the ones you just wrote and the
+    // replies they answer. The first ones in the order always include the replies they answer
+    function getShownIds() {
+        if (showAll || order.length <= FIRST_REPLIES) return new Set(order.map((r) => r.id));
+
+        const shown = new Set(order.slice(0, FIRST_REPLIES).map((r) => r.id));
+        for (const id of yourNewReplies) {
+            let reply = byId.get(id);
+            while (reply) {
+                shown.add(reply.id);
+                reply = reply.replyToId ? byId.get(reply.replyToId) : undefined;
+            }
+        }
+        return shown;
+    }
+    const shownIds = getShownIds();
+    const hiddenCount = order.length - shownIds.size;
+    // New replies behind "Show 5 more replies"
+    const hiddenNewCount = order.filter((r) => !shownIds.has(r.id) && newIds.has(r.id)).length;
 
     async function handleReveal() {
         setRevealError("");
@@ -94,20 +161,22 @@ function CommentItem({
     }
 
     async function handleReply(text: string) {
-        const reply = await postComment(clubId, bookId, { text, parentId: comment.id });
-        onUpdate((c) => ({
-            ...c,
-            replies: [...(c.replies ?? []), { ...reply, text: reply.text ?? text }],
-            replyCount: c.replyCount + 1,
-        }));
-        setIsReplying(false);
+        const replyToId = replyingTo && replyingTo !== TOP ? replyingTo : undefined;
+        const reply = await postComment(clubId, bookId, { text, parentId: comment.id, replyToId });
+        const newReply: CommentReply = { ...reply, text: reply.text ?? text, replyToId: replyToId ?? null };
+
+        onUpdate((c) => ({ ...c, replies: [...(c.replies ?? []), newReply], replyCount: c.replyCount + 1 }));
+        setYourNewReplies((ids) => [...ids, reply.id]);
+        setReplyingTo(null);
     }
 
     async function handleEditReply(reply: CommentReply, text: string) {
         const saved = await editComment(clubId, bookId, reply.id, { text });
         onUpdate((c) => ({
             ...c,
-            replies: c.replies?.map((r) => (r.id === reply.id ? { ...r, ...saved, text: saved.text ?? text } : r)),
+            replies: c.replies?.map((r) =>
+                r.id === reply.id ? { ...r, text: saved.text ?? text, editedAt: saved.editedAt } : r
+            ),
         }));
         setEditingReplyId(null);
     }
@@ -122,14 +191,151 @@ function CommentItem({
             return;
         }
 
+        // The answers to a deleted reply stay. They move up to the comment, like on the server
         const replyId = deleting.reply.id;
         await deleteComment(clubId, bookId, replyId);
         onUpdate((c) => ({
             ...c,
-            replies: c.replies?.filter((r) => r.id !== replyId),
+            replies: c.replies
+                ?.filter((r) => r.id !== replyId)
+                .map((r) => (r.replyToId === replyId ? { ...r, replyToId: null } : r)),
             replyCount: c.replyCount - 1,
         }));
         setDeleting(null);
+    }
+
+    // The reply box, right under what you're answering
+    function renderReplyBox(targetName: string) {
+        return (
+            <div className="mt-3">
+                <CommentForm
+                    label={`Write a reply to ${targetName}`}
+                    submitLabel="Post reply"
+                    autoFocus
+                    onSubmit={handleReply}
+                    onCancel={() => setReplyingTo(null)}
+                />
+            </div>
+        );
+    }
+
+    // One reply. replyingToName is set when the reply can't be indented any further
+    // (phonesOnly: only on phones, where we indent one level less)
+    function renderReply(reply: CommentReply, after: ReactNode, replyingToName?: string, phonesOnly = false) {
+        if (editingReplyId === reply.id) {
+            return (
+                <li key={reply.id}>
+                    <CommentForm
+                        label="Edit your reply"
+                        submitLabel="Save reply"
+                        initialText={reply.text}
+                        autoFocus
+                        onSubmit={(text) => handleEditReply(reply, text)}
+                        onCancel={() => setEditingReplyId(null)}
+                    />
+                    {after}
+                </li>
+            );
+        }
+
+        return (
+            <li key={reply.id}>
+                <div className="flex gap-3">
+                    <div className="shrink-0" aria-hidden="true">
+                        <UserAvatar name={reply.writer.name} image={reply.writer.image} size="xs" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <Meta item={reply} isNew={newIds.has(reply.id)} />
+                        {replyingToName && (
+                            <p className={`text-xs text-muted-foreground ${phonesOnly ? "sm:hidden" : ""}`}>
+                                Replying to {replyingToName}
+                            </p>
+                        )}
+                        <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{reply.text}</p>
+                        <div className="mt-1 -ml-2 flex flex-wrap">
+                            <button
+                                type="button"
+                                className={textButton}
+                                aria-label={`Reply to ${reply.writer.name}`}
+                                aria-expanded={replyingTo === reply.id}
+                                onClick={() => setReplyingTo(reply.id)}
+                            >
+                                Reply
+                            </button>
+                            {reply.isYours && (
+                                <button
+                                    type="button"
+                                    className={textButton}
+                                    aria-label="Edit your reply"
+                                    onClick={() => setEditingReplyId(reply.id)}
+                                >
+                                    Edit
+                                </button>
+                            )}
+                            {reply.canDelete && (
+                                <button
+                                    type="button"
+                                    className={textButton}
+                                    aria-label={reply.isYours ? "Delete your reply" : `Delete ${reply.writer.name}'s reply`}
+                                    onClick={() => setDeleting({ kind: "reply", reply })}
+                                >
+                                    Delete
+                                </button>
+                            )}
+                        </div>
+                        {replyingTo === reply.id && renderReplyBox(reply.writer.name)}
+                    </div>
+                </div>
+                {after}
+            </li>
+        );
+    }
+
+    // The name of the person a reply answers
+    function getReplyToName(reply: CommentReply) {
+        return (reply.replyToId && byId.get(reply.replyToId)?.writer.name) || name;
+    }
+
+    // The replies 2 levels down. On wide screens they're indented once more, on phones they're not.
+    // Deeper answers can't be indented any further, so they come right after, at the same level,
+    // starting with "Replying to [name]"
+    function renderSecondLevel(parent: CommentReply) {
+        const items = (answers.get(parent.id) ?? [])
+            .filter((reply) => shownIds.has(reply.id))
+            .flatMap((reply) => [
+                renderReply(reply, null, parent.writer.name, true),
+                ...getShownOrder(answers, reply.id)
+                    .filter((deeper) => shownIds.has(deeper.id))
+                    .map((deeper) => renderReply(deeper, null, getReplyToName(deeper))),
+            ]);
+
+        if (items.length === 0) return null;
+        return (
+            <ul className="mt-5 flex flex-col gap-5 sm:border-l sm:border-border sm:pl-4" aria-label={`Answers to ${parent.writer.name}`}>
+                {items}
+            </ul>
+        );
+    }
+
+    function renderReplies() {
+        const firstLevel = (answers.get(TOP) ?? []).filter((reply) => shownIds.has(reply.id));
+        if (firstLevel.length === 0 && replyingTo !== TOP) return null;
+
+        return (
+            <>
+                {/* The thin line shows which replies belong together */}
+                <ul className="mt-5 flex flex-col gap-5 border-l border-border pl-4" aria-label={`Replies to ${name}`}>
+                    {firstLevel.map((reply) => renderReply(reply, renderSecondLevel(reply)))}
+                    {replyingTo === TOP && <li>{renderReplyBox(name)}</li>}
+                </ul>
+                {hiddenCount > 0 && (
+                    <button type="button" className={`${textButton} mt-2 ml-2`} onClick={() => setShowAll(true)}>
+                        Show {hiddenCount} more {hiddenCount === 1 ? "reply" : "replies"}
+                        {hiddenNewCount > 0 && ` · ${hiddenNewCount} new`}
+                    </button>
+                )}
+            </>
+        );
     }
 
     function renderHidden() {
@@ -143,8 +349,10 @@ function CommentItem({
                     <span>
                         {name} wrote about {where}.{" "}
                         {notStarted ? "It opens when you start reading and get there." : "It opens when you get there."}
+                        {newIds.has(comment.id) && <NewPill />}
                     </span>
                 </p>
+                {/* Only the number. Never who wrote the replies or what they say */}
                 {comment.replyCount > 0 && <p className="mt-1 pl-6 text-xs text-muted-foreground">{replyText}</p>}
 
                 <div className="mt-3 pl-6">
@@ -176,71 +384,18 @@ function CommentItem({
         );
     }
 
-    function renderReply(reply: CommentReply) {
-        if (editingReplyId === reply.id) {
-            return (
-                <li key={reply.id}>
-                    <CommentForm
-                        label="Edit your reply"
-                        submitLabel="Save"
-                        initialText={reply.text}
-                        autoFocus
-                        onSubmit={(text) => handleEditReply(reply, text)}
-                        onCancel={() => setEditingReplyId(null)}
-                    />
-                </li>
-            );
-        }
-
-        return (
-            <li key={reply.id} className="flex gap-3">
-                <div className="shrink-0" aria-hidden="true">
-                    <UserAvatar name={reply.writer.name} image={reply.writer.image} size="xs" />
-                </div>
-                <div className="min-w-0 flex-1">
-                    <Meta item={reply} />
-                    <p className="mt-1 whitespace-pre-wrap break-words">{reply.text}</p>
-                    {(reply.isYours || reply.canDelete) && (
-                        <div className="mt-1 -ml-1 flex gap-2">
-                            {reply.isYours && (
-                                <button
-                                    type="button"
-                                    className={textButton}
-                                    aria-label="Edit your reply"
-                                    onClick={() => setEditingReplyId(reply.id)}
-                                >
-                                    Edit
-                                </button>
-                            )}
-                            {reply.canDelete && (
-                                <button
-                                    type="button"
-                                    className={textButton}
-                                    aria-label={reply.isYours ? "Delete your reply" : `Delete ${reply.writer.name}'s reply`}
-                                    onClick={() => setDeleting({ kind: "reply", reply })}
-                                >
-                                    Delete
-                                </button>
-                            )}
-                        </div>
-                    )}
-                </div>
-            </li>
-        );
-    }
-
     function renderOpen() {
         return (
             <>
-                <Meta item={comment} place={comment.place} />
-                <p className="mt-1 whitespace-pre-wrap break-words">{comment.text}</p>
-                <div className="mt-1 -ml-1 flex gap-2">
+                <Meta item={comment} place={comment.place} isNew={newIds.has(comment.id)} />
+                <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{comment.text}</p>
+                <div className="mt-1 -ml-2 flex flex-wrap">
                     <button
                         type="button"
                         className={textButton}
                         aria-label={`Reply to ${name}`}
-                        aria-expanded={isReplying}
-                        onClick={() => setIsReplying(true)}
+                        aria-expanded={replyingTo === TOP}
+                        onClick={() => setReplyingTo(TOP)}
                     >
                         Reply
                     </button>
@@ -265,47 +420,31 @@ function CommentItem({
                         </button>
                     )}
                 </div>
-
-                {(replies.length > 0 || isReplying) && (
-                    <ul className="mt-4 flex flex-col gap-4 border-l border-border pl-4" aria-label={`Replies to ${name}`}>
-                        {replies.map(renderReply)}
-                        {isReplying && (
-                            <li>
-                                <CommentForm
-                                    label={`Write a reply to ${name}`}
-                                    submitLabel="Reply"
-                                    autoFocus
-                                    onSubmit={handleReply}
-                                    onCancel={() => setIsReplying(false)}
-                                />
-                            </li>
-                        )}
-                    </ul>
-                )}
+                {renderReplies()}
             </>
         );
     }
 
     function getDeleteText() {
-        if (deleting?.kind === "reply") return "This reply will be deleted for everyone in the club.";
+        if (deleting?.kind === "reply") {
+            const hasAnswers = (answers.get(deleting.reply.id) ?? []).length > 0;
+            return hasAnswers
+                ? "This reply will be deleted for everyone in the club. The answers to it stay."
+                : "This reply will be deleted for everyone in the club.";
+        }
         if (comment.replyCount === 0) return "This comment will be deleted for everyone in the club.";
         const replyText = comment.replyCount === 1 ? "its reply" : `its ${comment.replyCount} replies`;
         return `This comment and ${replyText} will be deleted for everyone in the club.`;
     }
 
     return (
-        <li className="flex gap-3 border-t border-border py-5">
-            <div className="shrink-0" aria-hidden="true">
-                <UserAvatar name={name} image={comment.writer.image} size="xs" />
-            </div>
-            <div className="min-w-0 flex-1">
-                {comment.isHidden ? (
-                    renderHidden()
-                ) : isEditing ? (
-                    // The same box as writing, in the same place
+        <li className="border-t border-border py-6">
+            {isEditing ? (
+                <>
+                    {/* The same box as writing, in the same place */}
                     <CommentForm
                         label="Edit your comment"
-                        submitLabel="Save"
+                        submitLabel="Save comment"
                         initialText={comment.text}
                         initialPlace={comment.place}
                         getStartPlace={getStartPlace}
@@ -313,10 +452,17 @@ function CommentItem({
                         onSubmit={handleEdit}
                         onCancel={() => setIsEditing(false)}
                     />
-                ) : (
-                    renderOpen()
-                )}
-            </div>
+                    {/* The replies stay where they are. ml-10 is the picture's width and the gap */}
+                    <div className="ml-10">{renderReplies()}</div>
+                </>
+            ) : (
+                <div className="flex gap-3">
+                    <div className="shrink-0" aria-hidden="true">
+                        <UserAvatar name={name} image={comment.writer.image} size="xs" />
+                    </div>
+                    <div className="min-w-0 flex-1">{comment.isHidden ? renderHidden() : renderOpen()}</div>
+                </div>
+            )}
 
             {deleting && (
                 <ConfirmModal

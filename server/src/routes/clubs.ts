@@ -3,6 +3,7 @@ import { Router } from "express";
 import { auth } from "../lib/auth.js";
 import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
 import { addToMemberShelves, getReaders, updateClubShelves } from "../lib/member-shelves.js";
+import { getActivity } from "../lib/new-comments.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { clubBooksRouter } from "./club-books.js";
@@ -186,6 +187,12 @@ clubsRouter.post("/join", async (req, res) => {
     }
 
     res.status(201).json({ id: club.id, name: club.name });
+});
+
+// GET /api/clubs/activity — new comments in all your clubs. It must come before "/:id",
+// or "activity" would be read as a club's id
+clubsRouter.get("/activity", async (req, res) => {
+    res.json(await getActivity(req.user!.id));
 });
 
 // GET /api/clubs/:id — one club, only for its members

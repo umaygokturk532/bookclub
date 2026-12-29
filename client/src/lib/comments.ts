@@ -15,13 +15,14 @@ export function getComment(clubId: string, bookId: string, commentId: string) {
     return apiRequest<BookComment>(`${commentsPath(clubId, bookId)}/${commentId}`);
 }
 
-// A comment with a place (or null for no spoilers), or a reply with parentId
+// A comment with a place (or null for no spoilers), or a reply with parentId (the comment
+// at the top). replyToId is the reply it answers, if it answers a reply
 export function postComment(
     clubId: string,
     bookId: string,
-    comment: { text: string; place?: CommentPlace | null; parentId?: string }
+    comment: { text: string; place?: CommentPlace | null; parentId?: string; replyToId?: string }
 ) {
-    return apiRequest<BookComment>(commentsPath(clubId, bookId), "POST", comment);
+    return apiRequest<BookComment & { replyToId?: string | null }>(commentsPath(clubId, bookId), "POST", comment);
 }
 
 export function editComment(
@@ -31,6 +32,11 @@ export function editComment(
     changes: { text: string; place?: CommentPlace | null }
 ) {
     return apiRequest<BookComment>(`${commentsPath(clubId, bookId)}/${commentId}`, "PATCH", changes);
+}
+
+// You've looked at the discussion up to seenAt, the newest comment or reply you loaded
+export function markCommentsSeen(clubId: string, bookId: string, seenAt: string) {
+    return apiRequest(`${commentsPath(clubId, bookId)}/seen`, "PUT", { seenAt });
 }
 
 export function deleteComment(clubId: string, bookId: string, commentId: string) {

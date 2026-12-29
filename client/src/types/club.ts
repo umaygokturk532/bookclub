@@ -51,3 +51,14 @@ export interface ClubInvite {
     memberCount: number;
     isMember: boolean;
 }
+// New comments on one book in one club. Never their text or place
+export interface BookActivity {
+    clubId: string;
+    bookId: string;
+    title: string;
+    coverUrl: string | null;
+    count: number;
+    latestAt: string;
+    // Each person once, the most recent writer first
+    writers: ClubMember[];
+}

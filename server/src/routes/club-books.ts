@@ -34,8 +34,9 @@ clubBooksRouter.use("/:id/books", async (req, res, next) => {
         return;
     }
 
-    // The comment routes need to know if you're the club's owner
+    // The comment routes need to know if you're the club's owner, and when you joined
     res.locals.role = membership.role;
+    res.locals.joinedAt = membership.joinedAt;
     next();
 });
 

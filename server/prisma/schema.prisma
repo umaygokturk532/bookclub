@@ -10,17 +10,18 @@ datasource db {
 }
 
 model Book {
-  id         String           @id @default(cuid())
+  id         String            @id @default(cuid())
   title      String
   author     String
   coverUrl   String?
-  externalId String?          @unique // The book's ID on Hardcover
+  externalId String?           @unique // The book's ID on Hardcover
   pageCount  Int?
-  createdAt  DateTime         @default(now())
+  createdAt  DateTime          @default(now())
   shelves    UserBook[]
   clubs      ClubBook[]
   progress   ProgressUpdate[]
   comments   Comment[]
+  visits     DiscussionVisit[]
 }
 
 enum Shelf {
@@ -72,13 +73,13 @@ model ProgressUpdate {
 }
 
 model User {
-  id            String           @id
+  id            String            @id
   name          String
   email         String
-  emailVerified Boolean          @default(false)
+  emailVerified Boolean           @default(false)
   image         String?
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
   sessions      Session[]
   accounts      Account[]
   memberships   Membership[]
@@ -86,6 +87,7 @@ model User {
   progress      ProgressUpdate[]
   goals         ReadingGoal[]
   comments      Comment[]
+  visits        DiscussionVisit[]
 
   @@unique([email])
   @@map("user")
@@ -145,15 +147,16 @@ enum ClubRole {
 }
 
 model Club {
-  id          String       @id @default(cuid())
+  id          String            @id @default(cuid())
   name        String
   description String?
-  inviteCode  String       @unique
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  inviteCode  String            @unique
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
   memberships Membership[]
   books       ClubBook[]
   comments    Comment[]
+  visits      DiscussionVisit[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -232,7 +235,28 @@ model Comment {
   parentId    String?
   parent      Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
   replies     Comment[]     @relation("Replies")
+  // Only for replies: the reply it answers, so people can answer each other. Empty means it
+  // answers the comment at the top. If that reply is deleted, its answers move up to the top comment
+  replyToId   String?
+  replyTo     Comment?      @relation("Answers", fields: [replyToId], references: [id], onDelete: SetNull)
+  answers     Comment[]     @relation("Answers")
 
   @@index([clubId, bookId, createdAt])
   @@index([parentId])
+  @@index([replyToId])
+}
+
+// The last time someone looked at a book's discussion in a club.
+// Comments from others after lastSeenAt are new for them
+model DiscussionVisit {
+  id         String   @id @default(cuid())
+  lastSeenAt DateTime
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clubId     String
+  club       Club     @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId     String
+  book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clubId, bookId])
 }

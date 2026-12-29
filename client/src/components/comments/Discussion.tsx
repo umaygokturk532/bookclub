@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import CommentForm, { type StartPlace } from "@/components/comments/CommentForm";
 import CommentItem from "@/components/comments/CommentItem";
 import { Button } from "@/components/ui/button";
-import { getComments, postComment } from "@/lib/comments";
+import { getComments, markCommentsSeen, postComment } from "@/lib/comments";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
 import type { MyBook, ProgressUnit } from "@/types/book";
 import type { BookComment, CommentPlace } from "@/types/comment";
@@ -29,12 +29,26 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     const [shown, setShown] = useState(PAGE_SIZE);
     // Comments you chose to see with "Show anyway". Only kept until you leave the page
     const [revealed, setRevealed] = useState<Record<string, BookComment>>({});
+    // Comments and replies that were new when you opened the page. They keep their "New" pill
+    // until you leave, also after we mark them as seen and load the comments again
+    const [newIds, setNewIds] = useState<Set<string>>(new Set());
 
     const loadComments = useCallback(() => {
         return getComments(clubId, bookId)
             .then((data) => {
                 setComments(data);
                 setError("");
+                setNewIds((current) => {
+                    const ids = new Set(current);
+                    for (const comment of data) {
+                        // A hidden comment with new replies gets the pill too
+                        if (comment.isNew || comment.hasNewReplies) ids.add(comment.id);
+                        for (const reply of comment.replies ?? []) {
+                            if (reply.isNew) ids.add(reply.id);
+                        }
+                    }
+                    return ids;
+                });
             })
             .catch((err: Error) => setError(err.message));
     }, [clubId, bookId]);
@@ -43,6 +57,29 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     useEffect(() => {
         loadComments();
     }, [loadComments, refreshKey]);
+
+    // After the comments are on the screen, tell the server you've seen them, up to the newest
+    // one we loaded. Not while the tab is in the background: then we wait until you come back
+    useEffect(() => {
+        if (!comments || comments.length === 0) return;
+
+        // latestAt also covers replies to hidden comments. ISO times sort like dates
+        const seenAt = comments
+            .flatMap((c) => [c.latestAt ?? c.createdAt, ...(c.replies ?? []).map((r) => r.createdAt)])
+            .sort()
+            .at(-1)!;
+
+        function markSeen() {
+            if (document.visibilityState !== "visible") return;
+            document.removeEventListener("visibilitychange", markSeen);
+            // If it fails, the comments just stay new for next time
+            markCommentsSeen(clubId, bookId, seenAt).catch(() => {});
+        }
+
+        markSeen();
+        document.addEventListener("visibilitychange", markSeen);
+        return () => document.removeEventListener("visibilitychange", markSeen);
+    }, [comments, clubId, bookId]);
 
     const notStarted = !yourCopy || yourCopy.shelf === "TO_READ";
 
@@ -109,6 +146,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                             clubId={clubId}
                             bookId={bookId}
                             notStarted={notStarted}
+                            newIds={newIds}
                             getStartPlace={getStartPlace}
                             onReveal={(full) => setRevealed((current) => ({ ...current, [comment.id]: full }))}
                             onUpdate={(change) => updateComment(comment.id, change)}
@@ -130,13 +168,14 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     }
 
     return (
-        <section className="rounded-xl border border-border bg-card p-5 text-card-foreground">
+        // id="discussion": a link ending in #discussion scrolls here
+        <section id="discussion" className="scroll-mt-6 rounded-xl border border-border bg-card p-5 text-card-foreground">
             <h2 className="mb-4 font-serif text-lg font-semibold">Discussion</h2>
             <div className="mb-5">
                 <CommentForm
                     label="Write a comment"
                     placeholder="What do you think so far?"
-                    submitLabel="Post"
+                    submitLabel="Post comment"
                     initialPlace={null}
                     startUnit={getStartUnit()}
                     getStartPlace={getStartPlace}

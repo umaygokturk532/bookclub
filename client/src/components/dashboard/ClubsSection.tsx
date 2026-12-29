@@ -8,6 +8,7 @@ import EmptyState from "@/components/dashboard/EmptyState";
 import SwipeRow from "@/components/dashboard/SwipeRow";
 import { Button } from "@/components/ui/button";
 import { getClubs } from "@/lib/clubs";
+import { useActivity } from "@/lib/use-activity";
 import type { ClubSummary } from "@/types/club";
 import JoinClubModal from "@/components/clubs/JoinClubModal";
 
@@ -24,6 +25,8 @@ function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
     const [openModal, setOpenModal] = useState<"create" | "join" | null>(null);
     // Changing this number makes the effect below run again
     const [reloadCount, setReloadCount] = useState(0);
+    // New comments in all your clubs, for the bubbles on the cards
+    const activity = useActivity();
 
     // Loading again keeps the old cards on the screen until the new ones arrive, so nothing flickers
     useEffect(() => {
@@ -71,7 +74,13 @@ function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
         return (
             <SwipeRow className="lg:grid-cols-4">
                 {clubs.map((club) => (
-                    <ClubCard key={club.id} club={club} />
+                    <ClubCard
+                        key={club.id}
+                        club={club}
+                        newComments={activity
+                            .filter((item) => item.clubId === club.id)
+                            .reduce((sum, item) => sum + item.count, 0)}
+                    />
                 ))}
                 <AddClubCard
                     onAdd={() => setOpenModal("create")}

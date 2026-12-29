@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import BookHeader from "@/components/books/BookHeader";
 import FinishedModal from "@/components/books/FinishedModal";
@@ -25,6 +25,7 @@ function getYourCopy(book: ClubBookDetails): MyBook | null {
 // A club's page for a book: /clubs/:id/books/:bookId. Only the club's members can see it
 function ClubBookPage() {
     const { id, bookId } = useParams();
+    const { hash } = useLocation();
     const key = `${id}/${bookId}`;
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // The celebration. waitingFor is how many members the club is still waiting for
@@ -51,6 +52,16 @@ function ClubBookPage() {
             isCurrent = false;
         };
     }, [id, bookId]);
+
+    // A link ending in #discussion (from "New comments") scrolls to the Discussion card,
+    // but only once the page has loaded, so the card is there. isLoaded is true or false,
+    // so saving progress later doesn't scroll again
+    const isLoaded = Boolean(book);
+    useEffect(() => {
+        if (isLoaded && hash === "#discussion") {
+            document.getElementById("discussion")?.scrollIntoView();
+        }
+    }, [isLoaded, hash, key]);
 
     // Loads the book again after starting or finishing it, so the members' list is right too.
     // BookHeader shows an error if this throws

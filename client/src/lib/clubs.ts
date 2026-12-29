@@ -1,6 +1,7 @@
 import { apiRequest } from "@/lib/api";
 import { describeProgress, hasStarted } from "@/lib/progress";
 import type {
+    BookActivity,
     ClubDetails,
     ClubInvite,
     ClubMember,
@@ -48,6 +49,14 @@ export async function getClubs(): Promise<ClubSummary[]> {
         // The server doesn't have this yet. We'll remove it when we build meetings
         nextMeeting: null,
     }));
+}
+
+// New comments in all your clubs. If it fails, or an older server doesn't have it,
+// we give back an empty list: no error, the page just shows nothing new
+export function getActivity() {
+    return apiRequest<BookActivity[]>("/clubs/activity")
+        .then((data) => (Array.isArray(data) ? data : []))
+        .catch(() => [] as BookActivity[]);
 }
 
 export function getClub(id: string) {

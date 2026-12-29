@@ -1,8 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { ArrowUp } from "lucide-react";
+import { cn } from "cn";
+import UserAvatar from "@/components/UserAvatar";
 import UnitSelect from "@/components/books/UnitSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { authClient } from "@/lib/auth-client";
 import { describePlace } from "@/lib/comments";
 import type { ProgressUnit } from "@/types/book";
 import type { CommentPlace } from "@/types/comment";
@@ -29,6 +33,7 @@ interface CommentFormProps {
     // The name screen readers say for the text box
     label: string;
     placeholder?: string;
+    // The name of the round button for screen readers, for example "Post comment"
     submitLabel: string;
     initialText?: string;
     // Leave out for replies, which have no place of their own. null starts on "No spoilers"
@@ -42,12 +47,16 @@ interface CommentFormProps {
     autoFocus?: boolean;
     // Throws if it didn't work. Then we show the error and keep what you typed
     onSubmit: (text: string, place: CommentPlace | null) => Promise<void>;
+    // Reply and edit boxes have a Cancel button, and a smaller picture
     onCancel?: () => void;
 }
 
-const numberClass = "h-9 w-16 px-1.5 text-center sm:px-2.5";
+// The pill's inputs have no border of their own. They keep the focus ring for the keyboard
+const pillInput =
+    "h-8 w-14 border-transparent bg-transparent px-1 text-center shadow-none dark:bg-transparent";
 
-// The box for writing a comment, a reply, or editing one of them
+// The box for writing a comment, a reply, or editing one of them. It looks like the comment
+// box in a social media app: your picture, then one rounded box that grows with the text
 function CommentForm({
     label,
     placeholder,
@@ -61,7 +70,9 @@ function CommentForm({
     onSubmit,
     onCancel,
 }: CommentFormProps) {
-    // Replies have no place, so they don't get the "About" line
+    const { data: session } = authClient.useSession();
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    // Replies have no place, so they don't get the "About" pill
     const withPlace = initialPlace !== undefined;
 
     // The numbers to fill in for a unit: the saved place when editing, or your own copy's
@@ -80,18 +91,36 @@ function CommentForm({
         };
     }
 
-    const firstUnit: PlaceUnit = initialPlace?.unit ?? startUnit ?? "NONE";
-    const first = firstUnit === "NONE" ? null : getNumbers(firstUnit);
+    // What the box starts with. Only worked out once, when it opens
+    const [first] = useState(() => {
+        const unit: PlaceUnit = initialPlace?.unit ?? startUnit ?? "NONE";
+        const numbers = unit === "NONE" ? null : getNumbers(unit);
+        return { unit, number: numbers?.number ?? "", total: numbers?.total ?? "", knowsTotal: numbers?.knowsTotal ?? false };
+    });
 
     const [text, setText] = useState(initialText);
-    const [unit, setUnit] = useState<PlaceUnit>(firstUnit);
-    const [number, setNumber] = useState(first?.number ?? "");
-    const [total, setTotal] = useState(first?.total ?? "");
-    const [knowsTotal, setKnowsTotal] = useState(first?.knowsTotal ?? false);
+    const [unit, setUnit] = useState<PlaceUnit>(first.unit);
+    const [number, setNumber] = useState(first.number);
+    const [total, setTotal] = useState(first.total);
+    const [knowsTotal, setKnowsTotal] = useState(first.knowsTotal);
+    const [isFocused, setIsFocused] = useState(autoFocus);
     const [error, setError] = useState("");
     const [sending, setSending] = useState(false);
 
     const word = unit === "PAGES" ? "page" : unit === "CHAPTERS" ? "chapter" : "percent";
+    // The bottom row shows while you use the box or there's text in it.
+    // Reply and edit boxes always show it, so Cancel is always there
+    const isOpen = isFocused || text !== "" || Boolean(onCancel);
+    const isChanged =
+        text !== initialText || unit !== first.unit || number !== first.number || total !== first.total;
+
+    // The box grows with the text. We measure the text's real height (scrollHeight) after every
+    // change. max-h-60 stops it at about 10 lines, then it scrolls. Works in every browser
+    useLayoutEffect(() => {
+        const textarea = textareaRef.current!;
+        textarea.style.height = "auto";
+        textarea.style.height = `${textarea.scrollHeight}px`;
+    }, [text]);
 
     // Picking a unit fills in its numbers
     function handleUnitChange(newUnit: PlaceUnit) {
@@ -158,81 +187,143 @@ function CommentForm({
         setSending(false);
     }
 
-    const buttons = (
-        <div className="ml-auto flex gap-2">
-            {onCancel && (
-                <Button type="button" size="lg" variant="outline" onClick={onCancel}>
-                    Cancel
-                </Button>
-            )}
-            <Button type="submit" size="lg" disabled={sending}>
-                {sending ? "Saving..." : submitLabel}
-            </Button>
-        </div>
-    );
+    // Enter makes a new line. Cmd+Enter (Mac) or Ctrl+Enter posts
+    function handleTextKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+        }
+    }
+
+    // Escape cancels a reply or edit, but only if you haven't changed anything
+    function handleBoxKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+        if (e.key === "Escape" && onCancel && !isChanged) onCancel();
+    }
+
+    // A click in the box that isn't on the text, dropdown or number keeps the focus where it is.
+    // Safari doesn't focus buttons when you click them, so without this the row would close
+    // before the click on the round button arrives. A click on the empty space focuses the text
+    function handleBoxMouseDown(e: MouseEvent<HTMLDivElement>) {
+        const target = e.target as HTMLElement;
+        if (target.closest("textarea, input, select")) return;
+        e.preventDefault();
+        if (!target.closest("button")) textareaRef.current?.focus();
+    }
+
+    const userName = session?.user.name ?? "";
 
     return (
-        <form onSubmit={handleSubmit}>
-            <Textarea
-                aria-label={label}
-                placeholder={placeholder}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                autoFocus={autoFocus}
-                // About 2 lines high to start with. It can still be scrolled
-                rows={2}
-                className="min-h-16"
-            />
+        <form onSubmit={handleSubmit} className="flex gap-3">
+            <div className="shrink-0 pt-1" aria-hidden="true">
+                <UserAvatar name={userName} image={session?.user.image} size={onCancel ? "xs" : "sm"} />
+            </div>
 
-            {withPlace ? (
-                <>
-                    {/* "About [Page v] [144] (of [320])" and the button. It may wrap on phones */}
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                        <span aria-hidden="true">About</span>
-                        <UnitSelect
-                            label="What part of the book is it about?"
-                            value={unit}
-                            options={placeOptions}
-                            onChange={handleUnitChange}
-                        />
-                        {unit !== "NONE" && (
-                            <Input
-                                value={number}
-                                onChange={(e) => setNumber(e.target.value)}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                aria-label={
-                                    unit === "PERCENT"
-                                        ? "Percent it's about"
-                                        : unit === "PAGES"
-                                          ? "Page it's about"
-                                          : "Chapter it's about"
-                                }
-                                className={numberClass}
-                            />
-                        )}
-                        {unit !== "NONE" && unit !== "PERCENT" && !knowsTotal && (
-                            <>
-                                <span aria-hidden="true">of</span>
-                                <Input
-                                    value={total}
-                                    onChange={(e) => setTotal(e.target.value)}
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    aria-label={unit === "PAGES" ? "Pages in your book" : "Chapters in your book"}
-                                    className={numberClass}
-                                />
-                            </>
-                        )}
-                        {buttons}
-                    </div>
-                    <p className="mt-1.5 text-xs text-muted-foreground">{getPlaceNote()}</p>
-                </>
-            ) : (
-                <div className="mt-2 flex">{buttons}</div>
-            )}
+            <div className="min-w-0 flex-1">
+                {/* The whole box gets the focus ring, not the textarea inside it */}
+                <div
+                    className="rounded-2xl border border-border bg-secondary/40 px-4 py-2.5 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
+                    onFocus={() => setIsFocused(true)}
+                    onBlur={(e) => {
+                        // Only close when the focus leaves the whole box, not when it moves inside it
+                        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsFocused(false);
+                    }}
+                    onMouseDown={handleBoxMouseDown}
+                    onKeyDown={handleBoxKeyDown}
+                >
+                    <Textarea
+                        ref={textareaRef}
+                        aria-label={label}
+                        placeholder={placeholder}
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        onKeyDown={handleTextKeyDown}
+                        autoFocus={autoFocus}
+                        rows={1}
+                        // No border, background or ring of its own. 16px on phones, so iPhones don't zoom
+                        className="block max-h-60 min-h-0 overflow-y-auto rounded-none border-0 bg-transparent p-0 py-1 leading-6 shadow-none focus-visible:ring-0 dark:bg-transparent"
+                    />
 
-            {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+                    {isOpen && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 duration-200 animate-in fade-in slide-in-from-top-1 motion-reduce:animate-none">
+                            {withPlace && (
+                                // One small pill: [About: Page v 144]
+                                <div className="flex items-center rounded-full border border-border bg-card pr-1 pl-3 text-sm">
+                                    {/* Hidden on phones to save space. The dropdown has its own name */}
+                                    <span className="mr-0.5 hidden text-muted-foreground sm:inline" aria-hidden="true">
+                                        About:
+                                    </span>
+                                    <UnitSelect
+                                        label="What part of the book is it about?"
+                                        value={unit}
+                                        options={placeOptions}
+                                        onChange={handleUnitChange}
+                                        className="h-8 rounded-full"
+                                    />
+                                    {unit !== "NONE" && (
+                                        <Input
+                                            value={number}
+                                            onChange={(e) => setNumber(e.target.value)}
+                                            inputMode="numeric"
+                                            autoComplete="off"
+                                            aria-label={
+                                                unit === "PERCENT"
+                                                    ? "Percent it's about"
+                                                    : unit === "PAGES"
+                                                      ? "Page it's about"
+                                                      : "Chapter it's about"
+                                            }
+                                            className={pillInput}
+                                        />
+                                    )}
+                                    {unit !== "NONE" && unit !== "PERCENT" && !knowsTotal && (
+                                        <>
+                                            <span aria-hidden="true">of</span>
+                                            <Input
+                                                value={total}
+                                                onChange={(e) => setTotal(e.target.value)}
+                                                inputMode="numeric"
+                                                autoComplete="off"
+                                                aria-label={
+                                                    unit === "PAGES" ? "Pages in your book" : "Chapters in your book"
+                                                }
+                                                className={pillInput}
+                                            />
+                                        </>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="ml-auto flex items-center gap-1">
+                                {onCancel && (
+                                    <button
+                                        type="button"
+                                        className="min-h-9 cursor-pointer rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                                        onClick={onCancel}
+                                    >
+                                        Cancel
+                                    </button>
+                                )}
+                                {/* Muted while there's no text, but a click still shows the red text */}
+                                <Button
+                                    type="submit"
+                                    size="icon-lg"
+                                    aria-label={submitLabel}
+                                    disabled={sending}
+                                    className={cn(
+                                        "rounded-full",
+                                        !text.trim() && "bg-muted text-muted-foreground hover:bg-muted"
+                                    )}
+                                >
+                                    <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {withPlace && isOpen && <p className="mt-1.5 px-1 text-xs text-muted-foreground">{getPlaceNote()}</p>}
+                {error && <p className="mt-1.5 px-1 text-sm text-destructive">{error}</p>}
+            </div>
         </form>
     );
 }

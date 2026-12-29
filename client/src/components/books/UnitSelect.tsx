@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { cn } from "cn";
 
 // The same height, text size, corners and focus ring as the inputs, but no border until you
 // focus it, so it reads like a word in the sentence. 16px text on phones (text-base),
@@ -13,18 +14,20 @@ interface UnitSelectProps<T extends string> {
     value: T;
     options: { value: T; name: string }[];
     onChange: (value: T) => void;
+    // Changes some of the styles, for example inside the comment box's pill
+    className?: string;
 }
 
 // A small dropdown that looks like a word in the text: "[Page v] 144 of 320".
 // Used in the progress box and in the discussion's write box
-function UnitSelect<T extends string>({ label, value, options, onChange }: UnitSelectProps<T>) {
+function UnitSelect<T extends string>({ label, value, options, onChange, className }: UnitSelectProps<T>) {
     return (
         <div className="relative shrink-0">
             <select
                 aria-label={label}
                 value={value}
                 onChange={(e) => onChange(e.target.value as T)}
-                className={selectClass}
+                className={cn(selectClass, className)}
             >
                 {options.map((option) => (
                     // The theme colours keep the open list easy to read in dark mode

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
+import { getSeenSince } from "../lib/new-comments.js";
 import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "../lib/shelf-books.js";
 import { canSeeComment } from "../lib/spoilers.js";
 
@@ -47,9 +48,11 @@ function toOpenComment(comment: CommentWithReplies, yourId: string, isOwner: boo
         isHidden: false,
         text: comment.text,
         replyCount: comment.replies.length,
-        // Replies have no place of their own, they follow their parent
+        // Replies have no place of their own, they follow their parent.
+        // replyToId is the reply it answers, or null for the comment at the top
         replies: comment.replies.map((reply) => ({
             ...toBase(reply, yourId, isOwner),
+            replyToId: reply.replyToId,
             text: reply.text,
         })),
     };
@@ -118,6 +121,10 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
         include: withReplies,
     });
 
+    // Comments and replies from others after this time are new for you
+    const seenSince = await getSeenSince(yourId, id, bookId, res.locals.joinedAt);
+    const isNew = (c: Reply) => c.userId !== yourId && c.createdAt > seenSince;
+
     // Your own copy decides which comments are open
     const yourCopy = await prisma.userBook.findUnique({
         where: { userId_bookId: { userId: yourId, bookId } },
@@ -125,12 +132,69 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
     });
 
     res.json(
-        comments.map((comment) =>
-            canSeeComment(comment, yourId, yourCopy)
-                ? toOpenComment(comment, yourId, isOwner)
-                : toHiddenComment(comment, yourId, isOwner)
-        )
+        comments.map((comment) => {
+            // The newest time in the whole chain, so "seen" also covers replies you can't see
+            const latestAt = [comment, ...comment.replies].reduce(
+                (latest, c) => (c.createdAt > latest ? c.createdAt : latest),
+                comment.createdAt
+            );
+            const extra = {
+                isNew: isNew(comment),
+                latestAt,
+                // Only true or false, never who wrote the new replies or what they say
+                hasNewReplies: comment.replies.some(isNew),
+            };
+
+            if (!canSeeComment(comment, yourId, yourCopy)) {
+                return { ...toHiddenComment(comment, yourId, isOwner), ...extra };
+            }
+            const open = toOpenComment(comment, yourId, isOwner);
+            return {
+                ...open,
+                ...extra,
+                replies: open.replies.map((reply, i) => ({ ...reply, isNew: isNew(comment.replies[i]) })),
+            };
+        })
     );
+});
+
+// PUT .../comments/seen — you've looked at the discussion up to seenAt: the newest comment or
+// reply your browser loaded. So a comment that arrives while you're reading still counts as new
+commentsRouter.put("/:id/books/:bookId/comments/seen", async (req, res) => {
+    const { id, bookId } = req.params;
+    const userId = req.user!.id;
+    const seenAt = new Date(req.body?.seenAt);
+
+    if (typeof req.body?.seenAt !== "string" || Number.isNaN(seenAt.getTime())) {
+        res.status(400).json({ error: "Send the time of the newest comment you saw." });
+        return;
+    }
+
+    const clubBook = await prisma.clubBook.findUnique({
+        where: { clubId_bookId: { clubId: id, bookId } },
+    });
+    if (!clubBook) {
+        res.status(404).json({ error: "Your club doesn't have this book." });
+        return;
+    }
+
+    // Never a time in the future
+    const now = new Date();
+    const lastSeenAt = seenAt > now ? now : seenAt;
+
+    // Never back to an earlier time, for example from an old tab
+    const visit = await prisma.discussionVisit.findUnique({
+        where: { userId_clubId_bookId: { userId, clubId: id, bookId } },
+    });
+    if (!visit || visit.lastSeenAt < lastSeenAt) {
+        await prisma.discussionVisit.upsert({
+            where: { userId_clubId_bookId: { userId, clubId: id, bookId } },
+            create: { userId, clubId: id, bookId, lastSeenAt },
+            update: { lastSeenAt },
+        });
+    }
+
+    res.status(204).end();
 });
 
 // GET .../comments/:commentId — one comment with its text and replies, for "Show anyway"
@@ -147,10 +211,11 @@ commentsRouter.get("/:id/books/:bookId/comments/:commentId", async (req, res) =>
     res.json(toOpenComment(comment, req.user!.id, res.locals.role === "OWNER"));
 });
 
-// POST .../comments — write a comment, or a reply with parentId
+// POST .../comments — write a comment, or a reply with parentId (always the comment at the top).
+// A reply can also answer another reply with replyToId. Older clients don't send it
 commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
     const { id, bookId } = req.params;
-    const { parentId } = req.body ?? {};
+    const { parentId, replyToId } = req.body ?? {};
 
     const textResult = readText(req.body?.text);
     if ("error" in textResult) {
@@ -178,9 +243,24 @@ commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
             res.status(404).json({ error: "We couldn't find the comment you're replying to." });
             return;
         }
+        // parentId is always the comment at the top, so the spoiler rule covers the whole chain
         if (parent.parentId) {
-            res.status(400).json({ error: "You can't reply to a reply." });
+            res.status(400).json({ error: "We couldn't find the comment you're replying to." });
             return;
+        }
+
+        // The reply you answer must be under the same comment, in this club and book
+        if (replyToId != null) {
+            const replyTo =
+                typeof replyToId === "string"
+                    ? await prisma.comment.findFirst({
+                          where: { id: replyToId, clubId: id, bookId, parentId: parent.id },
+                      })
+                    : null;
+            if (!replyTo) {
+                res.status(404).json({ error: "We couldn't find the reply you're answering." });
+                return;
+            }
         }
     } else {
         const placeResult = readPlace(req.body?.place);
@@ -198,6 +278,8 @@ commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
             bookId,
             userId: req.user!.id,
             parentId: parentId ?? null,
+            // Only for replies. Ignored for a comment at the top
+            replyToId: parentId != null ? (replyToId ?? null) : null,
             placeUnit: place?.unit ?? null,
             placeNumber: place?.number ?? null,
             placeTotal: place?.total ?? null,
@@ -205,7 +287,10 @@ commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
         include: withReplies,
     });
 
-    res.status(201).json(toOpenComment(created, req.user!.id, res.locals.role === "OWNER"));
+    res.status(201).json({
+        ...toOpenComment(created, req.user!.id, res.locals.role === "OWNER"),
+        replyToId: created.replyToId,
+    });
 });
 
 // PATCH .../comments/:commentId — change your own comment's text, and a comment's place
@@ -249,7 +334,10 @@ commentsRouter.patch("/:id/books/:bookId/comments/:commentId", async (req, res) 
         include: withReplies,
     });
 
-    res.json(toOpenComment(saved, req.user!.id, res.locals.role === "OWNER"));
+    res.json({
+        ...toOpenComment(saved, req.user!.id, res.locals.role === "OWNER"),
+        replyToId: saved.replyToId,
+    });
 });
 
 // DELETE .../comments/:commentId — the writer or the club's owner. Its replies go too
@@ -266,7 +354,8 @@ commentsRouter.delete("/:id/books/:bookId/comments/:commentId", async (req, res)
         return;
     }
 
-    // The database deletes the replies with it (onDelete: Cascade)
+    // Deleting a comment deletes its replies (onDelete: Cascade). Deleting a reply keeps the
+    // answers to it: they move up to the comment at the top (onDelete: SetNull)
     await prisma.comment.delete({ where: { id: comment.id } });
     res.status(204).end();
 });
