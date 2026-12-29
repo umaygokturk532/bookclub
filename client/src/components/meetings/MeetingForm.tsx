@@ -7,10 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ProgressUnit } from "@/types/book";
 import type { CommentPlace } from "@/types/comment";
+import { getFirstMeetingDate, readMeetingTime, toDateValue, toTimeValue } from "@/lib/meetings";
 import type { Meeting, MeetingInput } from "@/types/meeting";
 
 const MAX_LOCATION_LENGTH = 200;
-const MAX_AHEAD_MS = 2 * 365 * 24 * 60 * 60 * 1000;
 
 // "NONE" means no "read up to"
 type PlaceUnit = ProgressUnit | "NONE";
@@ -21,23 +21,6 @@ const placeOptions: { value: PlaceUnit; name: string }[] = [
     { value: "CHAPTERS", name: "Chapter" },
     { value: "PERCENT", name: "%" },
 ];
-
-// The browser's date and time fields need "2027-01-10" and "19:00", in your own time zone
-const pad = (n: number) => String(n).padStart(2, "0");
-function toDateValue(date: Date) {
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-function toTimeValue(date: Date) {
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-// A new meeting starts a week from today at 19:00
-function getFirstDate() {
-    const date = new Date();
-    date.setDate(date.getDate() + 7);
-    date.setHours(19, 0, 0, 0);
-    return date;
-}
 
 // The browser's own fields, easy to read in dark mode too (scheme-dark makes the picker dark)
 const fieldClass = "h-9 scheme-light dark:scheme-dark";
@@ -54,7 +37,7 @@ interface MeetingFormProps {
 
 // The form for planning a meeting or changing one, in a Modal
 function MeetingForm({ meeting, getStartPlace, onSave, onClose }: MeetingFormProps) {
-    const startDate = meeting ? new Date(meeting.startsAt) : getFirstDate();
+    const startDate = meeting ? new Date(meeting.startsAt) : getFirstMeetingDate();
     const [date, setDate] = useState(toDateValue(startDate));
     const [time, setTime] = useState(toTimeValue(startDate));
     const [location, setLocation] = useState(meeting?.location ?? "");
@@ -102,22 +85,11 @@ function MeetingForm({ meeting, getStartPlace, onSave, onClose }: MeetingFormPro
         e.preventDefault();
         setError("");
 
-        // "2027-01-10T19:00" is read in your own time zone
-        const startsAt = new Date(`${date}T${time}`);
-        if (!date || !time || Number.isNaN(startsAt.getTime())) {
-            setError("Pick a date and a time.");
-            return;
-        }
         // Changing a meeting without touching the time is fine, also when it has already started
-        if (!meeting || timeChanged) {
-            if (startsAt.getTime() <= Date.now()) {
-                setError("Pick a time in the future.");
-                return;
-            }
-            if (startsAt.getTime() > Date.now() + MAX_AHEAD_MS) {
-                setError("Pick a date within the next 2 years.");
-                return;
-            }
+        const checked = readMeetingTime(date, time);
+        if ("error" in checked && (!meeting || timeChanged)) {
+            setError(checked.error);
+            return;
         }
         if (location.trim().length > MAX_LOCATION_LENGTH) {
             setError(`Keep the place to ${MAX_LOCATION_LENGTH} characters or less.`);
@@ -132,7 +104,8 @@ function MeetingForm({ meeting, getStartPlace, onSave, onClose }: MeetingFormPro
         setSaving(true);
         try {
             // The same moment as before when the time didn't change, so the answers stay
-            const sendAt = meeting && !timeChanged ? meeting.startsAt : startsAt.toISOString();
+            const sendAt =
+                meeting && !timeChanged ? meeting.startsAt : "startsAt" in checked ? checked.startsAt.toISOString() : "";
             await onSave({ startsAt: sendAt, location: location.trim(), place: result.place });
         } catch (err) {
             // Keep what you typed, so you can try again

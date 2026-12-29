@@ -13,6 +13,20 @@ export interface MeetingPerson {
 // How far you still have to go to the "read up to" place, in your own unit
 export type MeetingDistance = { reached: true } | { reached: false; left: number; unit: ProgressUnit };
 
+// Another time someone suggested. works / doesnt: "Works for me" and "Doesn't work"
+export interface MeetingSuggestion {
+    id: string;
+    startsAt: string;
+    by: MeetingPerson;
+    works: MeetingPerson[];
+    doesnt: MeetingPerson[];
+    yourVote: MeetingAnswer | null;
+    // You suggested it, planned the meeting, or you're the club's owner
+    canRemove: boolean;
+    // It works for every current member (at least 2)
+    everyoneWorks: boolean;
+}
+
 // A meeting about one book in one club
 export interface Meeting {
     id: string;
@@ -30,6 +44,13 @@ export interface Meeting {
     yourAnswer: MeetingAnswer | null;
     // You made it, or you're the club's owner
     canEdit: boolean;
+    // The ones below are optional, because an older server doesn't send them
+    // Current members who haven't answered yet
+    noAnswer?: MeetingPerson[];
+    // Every current member is going, and the club has at least 2 members
+    everyoneGoing?: boolean;
+    // Other times, soonest first. Ones in the past aren't sent
+    suggestions?: MeetingSuggestion[];
 }
 
 // What the form sends

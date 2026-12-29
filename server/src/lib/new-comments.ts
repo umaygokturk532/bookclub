@@ -84,20 +84,40 @@ export async function getActivity(userId: string) {
         },
     });
 
+    // Unseen meeting alerts for you, only for books on the clubs' shelves now. One query for all
+    const notices = await prisma.meetingNotice.findMany({
+        where: {
+            userId,
+            seenAt: null,
+            OR: clubBooks.map(({ clubId, book }) => ({ clubId, bookId: book.id })),
+        },
+        orderBy: { createdAt: "desc" },
+        // Never emails
+        select: {
+            clubId: true,
+            bookId: true,
+            type: true,
+            startsAt: true,
+            createdAt: true,
+            actor: { select: { id: true, name: true, image: true } },
+        },
+    });
+
     const items = clubBooks.flatMap(({ clubId, book }) => {
         const bookComments = comments.filter((c) => c.clubId === clubId && c.bookId === book.id);
         const bookReactions = reactions.filter(
             (r) => r.comment.clubId === clubId && r.comment.bookId === book.id
         );
-        if (bookComments.length === 0 && bookReactions.length === 0) return [];
+        const bookNotices = notices.filter((n) => n.clubId === clubId && n.bookId === book.id);
+        if (bookComments.length === 0 && bookReactions.length === 0 && bookNotices.length === 0) return [];
 
         // Each person once, the most recent writer first
         const writers = bookComments
             .map((c) => c.user)
             .filter((user, index, all) => all.findIndex((u) => u.id === user.id) === index);
 
-        // The newest comment or reaction
-        const times = [bookComments[0]?.createdAt, bookReactions[0]?.createdAt].filter(
+        // The newest comment, reaction or meeting alert
+        const times = [bookComments[0]?.createdAt, bookReactions[0]?.createdAt, bookNotices[0]?.createdAt].filter(
             (time): time is Date => time !== undefined
         );
         const latestAt = new Date(Math.max(...times.map((time) => time.getTime())));
@@ -112,6 +132,19 @@ export async function getActivity(userId: string) {
                 count: bookComments.length,
                 latestAt,
                 writers,
+                // Meeting alerts, newest first. null without any
+                meetings:
+                    bookNotices.length === 0
+                        ? null
+                        : {
+                              count: bookNotices.length,
+                              notices: bookNotices.map((n) => ({
+                                  type: n.type,
+                                  person: n.actor,
+                                  startsAt: n.startsAt,
+                                  createdAt: n.createdAt,
+                              })),
+                          },
                 reactions:
                     bookReactions.length === 0
                         ? null

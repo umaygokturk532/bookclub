@@ -31,6 +31,8 @@ export interface ClubSummary {
     line: ClubLine | null;
     members: ClubMember[];
     nextMeeting: string | null;
+    // Every member is going to it
+    nextMeetingEveryoneGoing: boolean;
 }
 
 export type ClubRole = "OWNER" | "MEMBER";
@@ -43,7 +45,7 @@ export interface ClubDetails {
     inviteCode: string;
     members: (ClubMember & { role: ClubRole })[];
     // The soonest coming meeting, with its book. Optional, because an older server doesn't send it
-    nextMeeting?: { startsAt: string; bookId: string; title: string } | null;
+    nextMeeting?: { startsAt: string; bookId: string; title: string; everyoneGoing?: boolean } | null;
 }
 
 // What you see when you open an invite link
@@ -65,6 +67,14 @@ export interface ReactionActivity {
     people: ClubMember[];
 }
 
+// A meeting alert: who did what, and the meeting's (or the suggested) time
+export interface MeetingNotice {
+    type: "PLANNED" | "MOVED" | "CANCELLED" | "GOING" | "CANT" | "SUGGESTED";
+    person: ClubMember;
+    startsAt: string;
+    createdAt: string;
+}
+
 // What's new on one book in one club. Never the comments' text or place
 export interface BookActivity {
     clubId: string;
@@ -79,4 +89,6 @@ export interface BookActivity {
     writers: ClubMember[];
     // null without new reactions. Optional, because an older server doesn't send it
     reactions?: ReactionActivity | null;
+    // Unseen meeting alerts, newest first. null without any. Optional for older servers
+    meetings?: { count: number; notices: MeetingNotice[] } | null;
 }

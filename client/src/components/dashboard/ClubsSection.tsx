@@ -85,6 +85,11 @@ function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
                                 (sum, item) => sum + (item.reactions?.count ?? 0),
                                 0
                             )}
+                            // ?? 0: an older server doesn't send meeting news
+                            newMeetingNews={clubActivity.reduce(
+                                (sum, item) => sum + (item.meetings?.count ?? 0),
+                                0
+                            )}
                         />
                     );
                 })}

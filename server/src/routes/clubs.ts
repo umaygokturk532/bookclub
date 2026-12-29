@@ -122,8 +122,9 @@ clubsRouter.get("/", async (req, res) => {
                     description: club.description,
                     members,
                     currentBooks: books.map((book) => ({ ...book, readers: readersOf(book.id) })),
-                    // Only the date for the club card, or null
+                    // Only the date for the club card, or null, and if everyone is going
                     nextMeeting: nextMeetingOf(club.id)?.startsAt ?? null,
+                    nextMeetingEveryoneGoing: nextMeetingOf(club.id)?.everyoneGoing ?? false,
                     lastComment: lastComment
                         ? { text: lastComment.text, memberName: lastComment.user.name }
                         : null,

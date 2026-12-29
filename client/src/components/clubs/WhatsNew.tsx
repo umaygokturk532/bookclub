@@ -1,12 +1,16 @@
 import { Link } from "react-router";
+import { Calendar } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import { formatTimeAgo } from "@/lib/comments";
+import { formatMeetingTime } from "@/lib/meetings";
 import { toGlyphs } from "@/lib/reactions";
-import type { BookActivity, ClubMember, ReactionActivity } from "@/types/club";
+import type { BookActivity, ClubMember, MeetingNotice, ReactionActivity } from "@/types/club";
 
 const MAX_AVATARS = 3;
+// At most this many meeting lines on one card, then "and 2 more"
+const MAX_MEETING_LINES = 3;
 
 // "Sam", "Sam and Elif", or "Sam and 2 others"
 function describePeople(people: ClubMember[]) {
@@ -29,14 +33,43 @@ function describeReactions({ people, emoji, commentCount }: ReactionActivity) {
     return `${describePeople(people)} reacted ${toGlyphs(emoji)} to ${what}`;
 }
 
+// The meeting alerts as lines, newest first. Answers of the same kind become one line:
+// "Ada and Sam are going". The time is in your own time zone
+function describeMeetingNotices(notices: MeetingNotice[]) {
+    const lines: string[] = [];
+    const going = notices.filter((n) => n.type === "GOING").map((n) => n.person);
+    const cant = notices.filter((n) => n.type === "CANT").map((n) => n.person);
+    let saidGoing = false;
+    let saidCant = false;
+
+    for (const notice of notices) {
+        const name = notice.person.name;
+        const when = formatMeetingTime(notice.startsAt);
+        if (notice.type === "PLANNED") lines.push(`${name} planned a meeting for ${when}`);
+        if (notice.type === "MOVED") lines.push(`${name} moved the meeting to ${when}`);
+        if (notice.type === "CANCELLED") lines.push(`${name} cancelled the meeting on ${when}`);
+        if (notice.type === "SUGGESTED") lines.push(`${name} suggested another time: ${when}`);
+        if (notice.type === "GOING" && !saidGoing) {
+            saidGoing = true;
+            lines.push(`${describePeople(going)} ${going.length === 1 ? "is" : "are"} going`);
+        }
+        if (notice.type === "CANT" && !saidCant) {
+            saidCant = true;
+            lines.push(`${describePeople(cant)} can't make it`);
+        }
+    }
+    return lines;
+}
+
 // The colour only depends on the title, so it matches the same book on the shelves
 function getCoverColor({ bookId, title }: BookActivity) {
     return getBookStyle({ id: bookId, title, author: "", coverUrl: null, pageCount: null }).color;
 }
 
-// Everyone in the card, each person once: the writers, then the people who reacted
-function getEveryone({ writers, reactions }: BookActivity) {
-    const all = [...writers, ...(reactions?.people ?? [])];
+// Everyone in the card, each person once: the writers, the people who reacted, and the
+// people in the meeting alerts
+function getEveryone({ writers, reactions, meetings }: BookActivity) {
+    const all = [...writers, ...(reactions?.people ?? []), ...(meetings?.notices ?? []).map((n) => n.person)];
     return all.filter((person, index) => all.findIndex((p) => p.id === person.id) === index);
 }
 
@@ -54,8 +87,9 @@ function WhatsNew({ activity }: WhatsNewProps) {
             ...item,
             hasComments: item.count > 0 && item.writers?.length > 0,
             hasReactions: (item.reactions?.count ?? 0) > 0 && (item.reactions?.people?.length ?? 0) > 0,
+            meetingLines: describeMeetingNotices(item.meetings?.notices ?? []),
         }))
-        .filter((item) => item.hasComments || item.hasReactions);
+        .filter((item) => item.hasComments || item.hasReactions || item.meetingLines.length > 0);
     if (items.length === 0) return null;
 
     return (
@@ -64,9 +98,12 @@ function WhatsNew({ activity }: WhatsNewProps) {
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((item) => (
                     <li key={item.bookId}>
-                        {/* The whole card is one link to the discussion on the book's page */}
+                        {/* The whole card is one link to the book's page: to the discussion, or to the
+                            top of the page when there's only meeting news */}
                         <Link
-                            to={`/clubs/${item.clubId}/books/${item.bookId}#discussion`}
+                            to={`/clubs/${item.clubId}/books/${item.bookId}${
+                                item.hasComments || item.hasReactions ? "#discussion" : ""
+                            }`}
                             className="flex h-full gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground transition hover:border-primary"
                         >
                             <div
@@ -105,6 +142,37 @@ function WhatsNew({ activity }: WhatsNewProps) {
                                             </>
                                         )}
                                     </p>
+                                )}
+                                {item.meetingLines.length > 0 && (
+                                    <ul
+                                        className={`flex flex-col gap-0.5 text-sm leading-snug ${
+                                            item.hasComments || item.hasReactions ? "mt-1" : ""
+                                        }`}
+                                    >
+                                        {item.meetingLines.slice(0, MAX_MEETING_LINES).map((line, i) => (
+                                            <li key={i} className="flex gap-1.5">
+                                                <Calendar
+                                                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="min-w-0">
+                                                    {line}
+                                                    {/* Without other news, the title isn't on the card yet */}
+                                                    {i === 0 && !item.hasComments && !item.hasReactions && (
+                                                        <>
+                                                            {" "}
+                                                            · <span className="font-semibold break-words">{item.title}</span>
+                                                        </>
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                        {item.meetingLines.length > MAX_MEETING_LINES && (
+                                            <li className="pl-5 text-xs text-muted-foreground">
+                                                and {item.meetingLines.length - MAX_MEETING_LINES} more
+                                            </li>
+                                        )}
+                                    </ul>
                                 )}
                                 <p className="mt-1 text-xs text-muted-foreground">
                                     <time dateTime={item.latestAt}>{formatTimeAgo(item.latestAt)}</time>

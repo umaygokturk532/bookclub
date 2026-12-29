@@ -20,6 +20,7 @@ interface ClubResponse {
     lastComment?: { text: string; memberName: string } | null;
     // The date of the soonest coming meeting. Optional, because an older server doesn't send it
     nextMeeting?: string | null;
+    nextMeetingEveryoneGoing?: boolean;
 }
 
 export interface CreatedClub {
@@ -49,6 +50,7 @@ export async function getClubs(): Promise<ClubSummary[]> {
             ? { type: "comment" as const, text: club.lastComment.text, memberName: club.lastComment.memberName }
             : null,
         nextMeeting: club.nextMeeting ?? null,
+        nextMeetingEveryoneGoing: club.nextMeetingEveryoneGoing ?? false,
     }));
 }
 

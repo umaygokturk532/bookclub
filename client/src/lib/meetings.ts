@@ -58,3 +58,71 @@ export function formatMeetingTime(date: string, withTime = true) {
     const time = meeting.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     return `${day} at ${time}`;
 }
+
+// Suggest another time. Your own suggestion starts with your "Works for me"
+export function suggestTime(clubId: string, bookId: string, meetingId: string, startsAt: string) {
+    return apiRequest<Meeting>(`${meetingsPath(clubId, bookId)}/${meetingId}/suggestions`, "POST", { startsAt });
+}
+
+// "Works for me" (GOING) or "Doesn't work" (CANT). null takes it back
+export function voteOnTime(
+    clubId: string,
+    bookId: string,
+    meetingId: string,
+    suggestionId: string,
+    vote: MeetingAnswer | null
+) {
+    const path = `${meetingsPath(clubId, bookId)}/${meetingId}/suggestions/${suggestionId}/vote`;
+    return vote ? apiRequest<Meeting>(path, "PUT", { answer: vote }) : apiRequest<Meeting>(path, "DELETE");
+}
+
+export function removeSuggestion(clubId: string, bookId: string, meetingId: string, suggestionId: string) {
+    return apiRequest<Meeting>(`${meetingsPath(clubId, bookId)}/${meetingId}/suggestions/${suggestionId}`, "DELETE");
+}
+
+// Moves the meeting to a suggested time
+export function moveToSuggestedTime(clubId: string, bookId: string, meetingId: string, suggestionId: string) {
+    return apiRequest<Meeting>(
+        `${meetingsPath(clubId, bookId)}/${meetingId}/suggestions/${suggestionId}/use`,
+        "POST"
+    );
+}
+
+// The ids of your unseen meeting alerts for this book, to mark them as seen later
+export function getMeetingNoticeIds(clubId: string, bookId: string) {
+    return apiRequest<{ ids: string[] }>(`${meetingsPath(clubId, bookId)}/notices`);
+}
+
+export function markMeetingNoticesSeen(clubId: string, bookId: string, ids: string[]) {
+    return apiRequest(`${meetingsPath(clubId, bookId)}/notices/seen`, "PUT", { ids });
+}
+
+// The browser's date and time fields need "2027-01-10" and "19:00", in your own time zone
+const pad = (n: number) => String(n).padStart(2, "0");
+export function toDateValue(date: Date) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+export function toTimeValue(date: Date) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// A week from today at 19:00, where the forms start
+export function getFirstMeetingDate() {
+    const date = new Date();
+    date.setDate(date.getDate() + 7);
+    date.setHours(19, 0, 0, 0);
+    return date;
+}
+
+const MAX_AHEAD_MS = 2 * 365 * 24 * 60 * 60 * 1000;
+
+// Checks a date and time from the form, the same way as the server.
+// Gives back the date, or a red error text
+export function readMeetingTime(date: string, time: string): { startsAt: Date } | { error: string } {
+    // "2027-01-10T19:00" is read in your own time zone
+    const startsAt = new Date(`${date}T${time}`);
+    if (!date || !time || Number.isNaN(startsAt.getTime())) return { error: "Pick a date and a time." };
+    if (startsAt.getTime() <= Date.now()) return { error: "Pick a time in the future." };
+    if (startsAt.getTime() > Date.now() + MAX_AHEAD_MS) return { error: "Pick a date within the next 2 years." };
+    return { startsAt };
+}

@@ -6,6 +6,7 @@ import ClubMembers from "@/components/clubs/ClubMembers";
 import WhatsNew from "@/components/clubs/WhatsNew";
 import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
+import GreenCheck from "@/components/meetings/GreenCheck";
 import { formatMeetingTime } from "@/lib/meetings";
 import { useActivity } from "@/lib/use-activity";
 import type { ClubDetails } from "@/types/club";
@@ -66,6 +67,13 @@ function ClubPage() {
                                         Next meeting: {formatMeetingTime(club.nextMeeting.startsAt)} ·{" "}
                                         <span className="font-medium">{club.nextMeeting.title}</span>
                                     </span>
+                                    {/* A green check when everyone is going */}
+                                    {club.nextMeeting.everyoneGoing && (
+                                        <>
+                                            <GreenCheck className="mt-0.5 h-4 w-4" />
+                                            <span className="sr-only">Everyone's in!</span>
+                                        </>
+                                    )}
                                 </Link>
                             )}
                             {club.description && (

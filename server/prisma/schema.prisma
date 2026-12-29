@@ -23,6 +23,7 @@ model Book {
   comments   Comment[]
   visits     DiscussionVisit[]
   meetings   Meeting[]
+  notices    MeetingNotice[]
 }
 
 enum Shelf {
@@ -74,13 +75,13 @@ model ProgressUpdate {
 }
 
 model User {
-  id            String            @id
+  id            String                  @id
   name          String
   email         String
-  emailVerified Boolean           @default(false)
+  emailVerified Boolean                 @default(false)
   image         String?
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
   sessions      Session[]
   accounts      Account[]
   memberships   Membership[]
@@ -93,6 +94,11 @@ model User {
   // Meetings this person made. They stay if the account is deleted
   meetingsMade  Meeting[]
   answers       MeetingAnswer[]
+  suggestions   MeetingSuggestion[]
+  votes         MeetingSuggestionVote[]
+  // Meeting alerts this person gets, and the ones about what they did
+  notices       MeetingNotice[]         @relation("NoticeFor")
+  noticesMade   MeetingNotice[]         @relation("NoticeBy")
 
   @@unique([email])
   @@map("user")
@@ -163,6 +169,7 @@ model Club {
   comments    Comment[]
   visits      DiscussionVisit[]
   meetings    Meeting[]
+  notices     MeetingNotice[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -296,7 +303,7 @@ model Reaction {
 // A meeting about one book in one club. It belongs to the club and the book, not to ClubBook,
 // like comments. It's over 3 hours after it starts: then it's not shown, but stays here
 model Meeting {
-  id           String          @id @default(cuid())
+  id           String              @id @default(cuid())
   startsAt     DateTime
   // A place or a video call link, up to 200 characters
   location     String?
@@ -305,15 +312,17 @@ model Meeting {
   placeNumber  Int?
   placeTotal   Int?
   placePercent Int?
-  createdAt    DateTime        @default(now())
+  createdAt    DateTime            @default(now())
   clubId       String
-  club         Club            @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  club         Club                @relation(fields: [clubId], references: [id], onDelete: Cascade)
   bookId       String
-  book         Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  book         Book                @relation(fields: [bookId], references: [id], onDelete: Cascade)
   // Empty if that person deleted their account. The meeting stays
   createdById  String?
-  createdBy    User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
   answers      MeetingAnswer[]
+  suggestions  MeetingSuggestion[]
+  notices      MeetingNotice[]
 
   @@index([clubId, bookId, startsAt])
 }
@@ -333,4 +342,65 @@ model MeetingAnswer {
   user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([meetingId, userId])
+}
+
+// Another time someone suggests for a meeting. Each time only once per meeting
+model MeetingSuggestion {
+  id          String                  @id @default(cuid())
+  startsAt    DateTime
+  createdAt   DateTime                @default(now())
+  meetingId   String
+  meeting     Meeting                 @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User                    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  votes       MeetingSuggestionVote[]
+
+  @@unique([meetingId, startsAt])
+}
+
+// One member's answer to a suggested time: works (GOING) or doesn't (CANT)
+model MeetingSuggestionVote {
+  id           String            @id @default(cuid())
+  answer       MeetingAnswerType
+  suggestionId String
+  suggestion   MeetingSuggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([suggestionId, userId])
+}
+
+enum MeetingNoticeType {
+  PLANNED
+  MOVED
+  CANCELLED
+  GOING
+  CANT
+  SUGGESTED
+}
+
+// A meeting alert, one row for each person who gets it. meetingId becomes empty when the
+// meeting is deleted, so a CANCELLED alert stays
+model MeetingNotice {
+  id        String            @id @default(cuid())
+  type      MeetingNoticeType
+  // The meeting's time, or the suggested time
+  startsAt  DateTime
+  createdAt DateTime          @default(now())
+  seenAt    DateTime?
+  // Who gets it
+  userId    String
+  user      User              @relation("NoticeFor", fields: [userId], references: [id], onDelete: Cascade)
+  // Who did it
+  actorId   String
+  actor     User              @relation("NoticeBy", fields: [actorId], references: [id], onDelete: Cascade)
+  clubId    String
+  club      Club              @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId    String
+  book      Book              @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  meetingId String?
+  meeting   Meeting?          @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+
+  @@index([userId, seenAt])
+  @@index([meetingId])
 }

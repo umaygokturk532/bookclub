@@ -5,11 +5,20 @@ import Modal from "@/components/Modal";
 import type { StartPlace } from "@/components/comments/CommentForm";
 import MeetingDetails from "@/components/meetings/MeetingDetails";
 import MeetingForm from "@/components/meetings/MeetingForm";
+import SuggestTimeForm from "@/components/meetings/SuggestTimeForm";
 import { Button } from "@/components/ui/button";
-import { cancelMeeting, createMeeting, formatMeetingTime, updateMeeting } from "@/lib/meetings";
+import {
+    cancelMeeting,
+    createMeeting,
+    formatMeetingTime,
+    moveToSuggestedTime,
+    removeSuggestion,
+    suggestTime,
+    updateMeeting,
+} from "@/lib/meetings";
 import type { MeetingsState } from "@/lib/use-meetings";
 import type { ProgressUnit } from "@/types/book";
-import type { Meeting, MeetingInput } from "@/types/meeting";
+import type { Meeting, MeetingInput, MeetingSuggestion } from "@/types/meeting";
 
 // A small quiet text button
 const textButton =
@@ -26,11 +35,16 @@ interface NextMeetingProps {
 
 // "Next meeting" in the top card of a club's book page, with the form, cancelling and the rest
 function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps) {
-    const { meetings, answerErrors, answer } = state;
+    const { meetings, answerErrors, answer, vote } = state;
     // The form: "new", a meeting to change, or closed
     const [editing, setEditing] = useState<Meeting | "new" | null>(null);
     const [cancelling, setCancelling] = useState<Meeting | null>(null);
     const [showAll, setShowAll] = useState(false);
+    // The meeting you suggest another time for
+    const [suggestingFor, setSuggestingFor] = useState<Meeting | null>(null);
+    // A suggested time to move the meeting to, or to remove. Both ask first
+    const [using, setUsing] = useState<{ meeting: Meeting; suggestion: MeetingSuggestion } | null>(null);
+    const [removing, setRemoving] = useState<{ meeting: Meeting; suggestion: MeetingSuggestion } | null>(null);
 
     // Couldn't be loaded, or an older server: nothing at all
     if (!meetings) return null;
@@ -55,14 +69,36 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
         if (more.length <= 1) setShowAll(false);
     }
 
+    async function handleSuggest(startsAt: string) {
+        if (!suggestingFor) return;
+        state.saveMeeting(await suggestTime(clubId, bookId, suggestingFor.id, startsAt));
+        setSuggestingFor(null);
+    }
+
+    async function handleUse() {
+        if (!using) return;
+        state.saveMeeting(await moveToSuggestedTime(clubId, bookId, using.meeting.id, using.suggestion.id));
+        setUsing(null);
+    }
+
+    async function handleRemove() {
+        if (!removing) return;
+        state.saveMeeting(await removeSuggestion(clubId, bookId, removing.meeting.id, removing.suggestion.id));
+        setRemoving(null);
+    }
+
     function renderDetails(meeting: Meeting) {
         return (
             <MeetingDetails
                 meeting={meeting}
-                error={answerErrors[meeting.id]}
+                errors={answerErrors}
                 onAnswer={(choice) => answer(meeting, choice)}
                 onEdit={() => setEditing(meeting)}
                 onCancel={() => setCancelling(meeting)}
+                onSuggest={() => setSuggestingFor(meeting)}
+                onVote={(suggestion, choice) => vote(meeting, suggestion, choice)}
+                onRemoveSuggestion={(suggestion) => setRemoving({ meeting, suggestion })}
+                onUseSuggestion={(suggestion) => setUsing({ meeting, suggestion })}
             />
         );
     }
@@ -115,6 +151,28 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
                     getStartPlace={getStartPlace}
                     onSave={handleSave}
                     onClose={() => setEditing(null)}
+                />
+            )}
+
+            {suggestingFor && <SuggestTimeForm onSave={handleSuggest} onClose={() => setSuggestingFor(null)} />}
+
+            {using && (
+                <ConfirmModal
+                    title="Use this time?"
+                    description={`The meeting moves to ${formatMeetingTime(using.suggestion.startsAt)}. Everyone who said it works is now Going, everyone who said it doesn't is now Can't, and the other times are gone.`}
+                    confirmLabel="Use this time"
+                    onConfirm={handleUse}
+                    onClose={() => setUsing(null)}
+                />
+            )}
+
+            {removing && (
+                <ConfirmModal
+                    title="Remove this time?"
+                    description={`${formatMeetingTime(removing.suggestion.startsAt)} will be taken off the other times for everyone.`}
+                    confirmLabel="Remove"
+                    onConfirm={handleRemove}
+                    onClose={() => setRemoving(null)}
                 />
             )}
 
