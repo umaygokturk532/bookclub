@@ -1,8 +1,12 @@
+import { EMOJI_ORDER } from "./reactions.js";
 import { prisma } from "./prisma.js";
 
 // WHAT COUNTS AS NEW: a comment or reply someone else wrote after the last time you looked at
 // that book's discussion in that club. If you never looked, everything since you joined the club.
-// Your own comments never count
+// Your own comments never count.
+// A reaction is new if someone else put it on YOUR comment or reply after that same time.
+// Reactions on other people's comments and your own reactions never count. A reaction that
+// was taken away is gone from the database, so it doesn't count any more
 
 // The time after which comments are new for you in one club's discussion of one book
 export async function getSeenSince(userId: string, clubId: string, bookId: string, joinedAt: Date) {
@@ -12,7 +16,8 @@ export async function getSeenSince(userId: string, clubId: string, bookId: strin
     return visit?.lastSeenAt ?? joinedAt;
 }
 
-// New comments for all your clubs: one item for each book with new comments, newest book first.
+// New comments and reactions for all your clubs: one item for each book with something new,
+// newest book first.
 // Only books on the clubs' shelves now. Never the text or place, so hidden comments can count too
 export async function getActivity(userId: string) {
     const memberships = await prisma.membership.findMany({
@@ -58,14 +63,44 @@ export async function getActivity(userId: string) {
         },
     });
 
+    // New reactions on your own comments and replies, with one query for all books
+    const reactions = await prisma.reaction.findMany({
+        where: {
+            userId: { not: userId },
+            comment: { userId },
+            OR: clubBooks.map(({ clubId, book }) => ({
+                comment: { clubId, bookId: book.id },
+                createdAt: { gt: getSince(clubId, book.id) },
+            })),
+        },
+        // Newest first, so the most recent person comes first
+        orderBy: { createdAt: "desc" },
+        select: {
+            emoji: true,
+            createdAt: true,
+            commentId: true,
+            comment: { select: { clubId: true, bookId: true } },
+            user: { select: { id: true, name: true, image: true } },
+        },
+    });
+
     const items = clubBooks.flatMap(({ clubId, book }) => {
         const bookComments = comments.filter((c) => c.clubId === clubId && c.bookId === book.id);
-        if (bookComments.length === 0) return [];
+        const bookReactions = reactions.filter(
+            (r) => r.comment.clubId === clubId && r.comment.bookId === book.id
+        );
+        if (bookComments.length === 0 && bookReactions.length === 0) return [];
 
         // Each person once, the most recent writer first
         const writers = bookComments
             .map((c) => c.user)
             .filter((user, index, all) => all.findIndex((u) => u.id === user.id) === index);
+
+        // The newest comment or reaction
+        const times = [bookComments[0]?.createdAt, bookReactions[0]?.createdAt].filter(
+            (time): time is Date => time !== undefined
+        );
+        const latestAt = new Date(Math.max(...times.map((time) => time.getTime())));
 
         return [
             {
@@ -73,9 +108,24 @@ export async function getActivity(userId: string) {
                 bookId: book.id,
                 title: book.title,
                 coverUrl: book.coverUrl,
+                // count and writers are only for comments, because older clients use them
                 count: bookComments.length,
-                latestAt: bookComments[0].createdAt,
+                latestAt,
                 writers,
+                reactions:
+                    bookReactions.length === 0
+                        ? null
+                        : {
+                              count: bookReactions.length,
+                              // How many of your comments and replies got them
+                              commentCount: new Set(bookReactions.map((r) => r.commentId)).size,
+                              // The different emoji, in the usual order
+                              emoji: EMOJI_ORDER.filter((e) => bookReactions.some((r) => r.emoji === e)),
+                              // Each person once, the most recent first. Never emails
+                              people: bookReactions
+                                  .map((r) => r.user)
+                                  .filter((user, index, all) => all.findIndex((u) => u.id === user.id) === index),
+                          },
             },
         ];
     });

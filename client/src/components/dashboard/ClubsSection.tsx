@@ -73,15 +73,21 @@ function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
 
         return (
             <SwipeRow className="lg:grid-cols-4">
-                {clubs.map((club) => (
-                    <ClubCard
-                        key={club.id}
-                        club={club}
-                        newComments={activity
-                            .filter((item) => item.clubId === club.id)
-                            .reduce((sum, item) => sum + item.count, 0)}
-                    />
-                ))}
+                {clubs.map((club) => {
+                    const clubActivity = activity.filter((item) => item.clubId === club.id);
+                    return (
+                        <ClubCard
+                            key={club.id}
+                            club={club}
+                            newComments={clubActivity.reduce((sum, item) => sum + item.count, 0)}
+                            // ?? 0: an older server doesn't send reactions
+                            newReactions={clubActivity.reduce(
+                                (sum, item) => sum + (item.reactions?.count ?? 0),
+                                0
+                            )}
+                        />
+                    );
+                })}
                 <AddClubCard
                     onAdd={() => setOpenModal("create")}
                     onJoin={() => setOpenModal("join")}

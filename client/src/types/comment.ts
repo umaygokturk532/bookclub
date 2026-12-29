@@ -16,6 +16,8 @@ export interface Reaction {
     count: number;
     isYours: boolean;
     names: string[];
+    // A new reaction from someone else on your own comment. Optional for older servers
+    isNew?: boolean;
 }
 
 // Never the email

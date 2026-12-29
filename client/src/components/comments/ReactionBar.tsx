@@ -2,16 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { SmilePlus } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { setReaction } from "@/lib/comments";
+import { EMOJI, reactionKey } from "@/lib/reactions";
 import type { Reaction, ReactionEmoji } from "@/types/comment";
-
-// The five emoji, always in this order, with the names screen readers say
-const EMOJI: { emoji: ReactionEmoji; glyph: string; name: string }[] = [
-    { emoji: "HEART", glyph: "❤️", name: "Heart" },
-    { emoji: "LAUGH", glyph: "😂", name: "Laugh" },
-    { emoji: "WOW", glyph: "😮", name: "Wow" },
-    { emoji: "SAD", glyph: "😢", name: "Sad" },
-    { emoji: "THINK", glyph: "🤔", name: "Thinking" },
-];
 
 // Space between the picker and the edge of the screen
 const SCREEN_MARGIN = 8;
@@ -30,6 +22,8 @@ interface ReactionBarProps {
     commentId: string;
     // What the server sent. ?? []: an older server doesn't send reactions
     reactions?: Reaction[];
+    // New reactions the discussion remembers until you leave the page. They get a small dot
+    newIds?: Set<string>;
     // The reactions the server sent back after a change, to keep in the list
     onSaved: (reactions: Reaction[]) => void;
     // Reply, Edit and Delete. They stand on the same line, after the reactions
@@ -37,7 +31,7 @@ interface ReactionBarProps {
 }
 
 // The reaction pills, the button to add one, and the other buttons of a comment or reply
-function ReactionBar({ clubId, bookId, commentId, reactions = [], onSaved, children }: ReactionBarProps) {
+function ReactionBar({ clubId, bookId, commentId, reactions = [], newIds, onSaved, children }: ReactionBarProps) {
     const { data: session } = authClient.useSession();
     // Your changes that the server hasn't confirmed yet: true means "mine", false means "not mine"
     const [wanted, setWanted] = useState<Partial<Record<ReactionEmoji, boolean>>>({});
@@ -169,16 +163,18 @@ function ReactionBar({ clubId, bookId, commentId, reactions = [], onSaved, child
             <div className="flex flex-wrap items-center gap-1">
                 {shown.map(({ emoji, glyph, name, reaction }) => {
                     const { count, isYours, names } = reaction!;
+                    // Stays until you leave the page, also after loading again or adding your own
+                    const isNew = newIds?.has(reactionKey(commentId, emoji)) ?? false;
                     return (
                         <button
                             key={emoji}
                             type="button"
                             aria-pressed={isYours}
-                            aria-label={`${name}, ${count} ${count === 1 ? "reaction" : "reactions"}${isYours ? ", including yours" : ""}`}
+                            aria-label={`${name}, ${count} ${count === 1 ? "reaction" : "reactions"}${isYours ? ", including yours" : ""}${isNew ? ", new" : ""}`}
                             // On a mouse, hovering shows who reacted
                             title={formatNames(names)}
                             onClick={() => toggle(emoji)}
-                            className={`inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                            className={`relative inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
                                 isYours
                                     ? "border-primary bg-primary/15 hover:bg-primary/25"
                                     : "border-border bg-secondary/40 hover:bg-secondary"
@@ -193,6 +189,12 @@ function ReactionBar({ clubId, bookId, commentId, reactions = [], onSaved, child
                                 {glyph}
                             </span>
                             <span aria-hidden="true">{count}</span>
+                            {isNew && (
+                                <span
+                                    className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-primary ring-2 ring-card"
+                                    aria-hidden="true"
+                                />
+                            )}
                         </button>
                     );
                 })}

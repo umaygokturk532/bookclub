@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import ClubActions from "@/components/clubs/ClubActions";
 import ClubMembers from "@/components/clubs/ClubMembers";
-import NewComments from "@/components/clubs/NewComments";
+import WhatsNew from "@/components/clubs/WhatsNew";
 import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
 import { useActivity } from "@/lib/use-activity";
@@ -72,7 +72,7 @@ function ClubPage() {
                     {/* "Reading together" and the bookshelves are two sections. They use the same
                         books, so BookshelvesSection shows both. gap-14 is the same space as on the dashboard */}
                     <div className="flex flex-col gap-14">
-                        <NewComments activity={activity.filter((item) => item.clubId === club.id)} />
+                        <WhatsNew activity={activity.filter((item) => item.clubId === club.id)} />
                         <BookshelvesSection
                             title={`${getPossessive(club.name)} bookshelves`}
                             note="These shelves belong to the club. Only the club's books are here, and every member sees them. A book moves to Finished when everyone has finished it."

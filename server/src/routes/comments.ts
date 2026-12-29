@@ -148,20 +148,35 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
         include: { book: { select: { pageCount: true } } },
     });
 
+    // Your own comments and replies. New reactions from others on them count as new
+    const yourCommentIds = new Set(
+        comments.flatMap((c) => [c, ...c.replies]).filter((c) => c.userId === yourId).map((c) => c.id)
+    );
+
     // Which comments are open for you. Only their reactions are loaded, with one query
     const isOpen = new Map(comments.map((c) => [c.id, canSeeComment(c, yourId, yourCopy)]));
     const reactionsOf = await getReactions(
         comments.filter((c) => isOpen.get(c.id)).flatMap(getChainIds),
-        yourId
+        yourId,
+        { yourCommentIds, since: seenSince }
     );
+
+    // The times of reactions from others on your own comments, also in hidden chains. They're
+    // only used for latestAt, so "seen" covers them. The reactions themselves aren't sent
+    const reactionTimes = await prisma.reaction.findMany({
+        where: { commentId: { in: [...yourCommentIds] }, userId: { not: yourId } },
+        select: { commentId: true, createdAt: true },
+    });
 
     res.json(
         comments.map((comment) => {
             // The newest time in the whole chain, so "seen" also covers replies you can't see
-            const latestAt = [comment, ...comment.replies].reduce(
-                (latest, c) => (c.createdAt > latest ? c.createdAt : latest),
-                comment.createdAt
-            );
+            // and reactions on your own comments in it
+            const chainIds = new Set(getChainIds(comment));
+            const latestAt = [
+                ...[comment, ...comment.replies].map((c) => c.createdAt),
+                ...reactionTimes.filter((r) => chainIds.has(r.commentId)).map((r) => r.createdAt),
+            ].reduce((latest, time) => (time > latest ? time : latest), comment.createdAt);
             const extra = {
                 isNew: isNew(comment),
                 latestAt,

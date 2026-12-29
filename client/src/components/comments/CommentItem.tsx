@@ -5,6 +5,7 @@ import ReactionBar from "@/components/comments/ReactionBar";
 import UserAvatar from "@/components/UserAvatar";
 import CommentForm, { type StartPlace } from "@/components/comments/CommentForm";
 import { Button } from "@/components/ui/button";
+import { EMOJI, reactionKey } from "@/lib/reactions";
 import { deleteComment, describePlace, editComment, formatTimeAgo, getComment, postComment } from "@/lib/comments";
 import type { ProgressUnit } from "@/types/book";
 import type { BookComment, CommentPlace, CommentReply } from "@/types/comment";
@@ -87,7 +88,7 @@ interface CommentItemProps {
     bookId: string;
     // True if you don't have the book on your shelves, or it's on To be read
     notStarted: boolean;
-    // Comments and replies that were new when you opened the page
+    // Comments, replies and reactions that were new when you opened the page
     newIds: Set<string>;
     // After you post a reply, so the discussion also loads what others wrote meanwhile
     onReplyPosted: () => void;
@@ -147,7 +148,11 @@ function CommentItem({
     const shownIds = getShownIds();
     const hiddenCount = order.length - shownIds.size;
     // New replies behind "Show 5 more replies"
-    const hiddenNewCount = order.filter((r) => !shownIds.has(r.id) && newIds.has(r.id)).length;
+    // A reply counts once, if it's new or has a new reaction
+    const hasNewReaction = (id: string) => EMOJI.some(({ emoji }) => newIds.has(reactionKey(id, emoji)));
+    const hiddenNewCount = order.filter(
+        (r) => !shownIds.has(r.id) && (newIds.has(r.id) || hasNewReaction(r.id))
+    ).length;
 
     async function handleReveal() {
         setRevealError("");
@@ -262,6 +267,7 @@ function CommentItem({
                             bookId={bookId}
                             commentId={reply.id}
                             reactions={reply.reactions}
+                            newIds={newIds}
                             onSaved={(reactions) =>
                                 onUpdate((c) => ({
                                     ...c,
@@ -419,6 +425,7 @@ function CommentItem({
                     bookId={bookId}
                     commentId={comment.id}
                     reactions={comment.reactions}
+                    newIds={newIds}
                     onSaved={(reactions) => onUpdate((c) => ({ ...c, reactions }))}
                 >
                     <button

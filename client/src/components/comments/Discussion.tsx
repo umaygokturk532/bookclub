@@ -4,6 +4,7 @@ import CommentItem from "@/components/comments/CommentItem";
 import { Button } from "@/components/ui/button";
 import { getComments, markCommentsSeen, postComment } from "@/lib/comments";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
+import { reactionKey } from "@/lib/reactions";
 import type { MyBook, ProgressUnit } from "@/types/book";
 import type { BookComment, CommentPlace } from "@/types/comment";
 
@@ -57,6 +58,12 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                         if (comment.isNew || comment.hasNewReplies) ids.add(comment.id);
                         for (const reply of comment.replies ?? []) {
                             if (reply.isNew) ids.add(reply.id);
+                        }
+                        // New reactions on your own comments and replies, one emoji at a time
+                        for (const item of [comment, ...(comment.replies ?? [])]) {
+                            for (const reaction of item.reactions ?? []) {
+                                if (reaction.isNew) ids.add(reactionKey(item.id, reaction.emoji));
+                            }
                         }
                     }
                     return ids;

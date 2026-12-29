@@ -1,4 +1,5 @@
 import type { Reader, ShelfBook } from "@/types/book";
+import type { ReactionEmoji } from "@/types/comment";
 
 export interface ClubMember {
     id: string;
@@ -51,14 +52,29 @@ export interface ClubInvite {
     memberCount: number;
     isMember: boolean;
 }
-// New comments on one book in one club. Never their text or place
+// New reactions from others on your own comments and replies in one book
+export interface ReactionActivity {
+    count: number;
+    // How many of your comments and replies got them
+    commentCount: number;
+    // The different emoji, in the usual order
+    emoji: ReactionEmoji[];
+    // Each person once, the most recent first
+    people: ClubMember[];
+}
+
+// What's new on one book in one club. Never the comments' text or place
 export interface BookActivity {
     clubId: string;
     bookId: string;
     title: string;
     coverUrl: string | null;
+    // New comments. 0 if there are only new reactions
     count: number;
+    // The newest comment or reaction
     latestAt: string;
     // Each person once, the most recent writer first
     writers: ClubMember[];
+    // null without new reactions. Optional, because an older server doesn't send it
+    reactions?: ReactionActivity | null;
 }

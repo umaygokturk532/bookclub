@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { MessageCircle } from "lucide-react";
+import { Heart, MessageCircle } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import type { ClubSummary, CurrentBook } from "@/types/club";
@@ -27,16 +27,31 @@ function getFinishers(book?: CurrentBook) {
 
 interface ClubCardProps {
     club: ClubSummary;
-    // How many new comments there are in this club's discussions. 0 shows nothing
+    // How many new comments there are in this club's discussions
     newComments?: number;
+    // How many new reactions others put on your comments
+    newReactions?: number;
 }
 
-function ClubCard({ club, newComments = 0 }: ClubCardProps) {
+// "2 new comments and 1 new reaction", only with the parts that exist
+function describeNew(comments: number, reactions: number) {
+    const parts = [
+        comments > 0 ? `${comments} new ${comments === 1 ? "comment" : "comments"}` : null,
+        reactions > 0 ? `${reactions} new ${reactions === 1 ? "reaction" : "reactions"}` : null,
+    ];
+    return parts.filter(Boolean).join(" and ");
+}
+
+function ClubCard({ club, newComments = 0, newReactions = 0 }: ClubCardProps) {
     const { currentBooks, line, members, nextMeeting, yourPlace } = club;
     const book = currentBooks.at(0);
     const otherBooks = currentBooks.length - 1;
     const finishers = getFinishers(book);
     const otherMembers = members.length - MAX_AVATARS;
+    // Both together in the bubble. 0 shows nothing
+    const newTotal = newComments + newReactions;
+    // A speech bubble with at least one new comment, a heart with only reactions
+    const BubbleIcon = newComments > 0 ? MessageCircle : Heart;
 
     return (
         <Link
@@ -44,19 +59,17 @@ function ClubCard({ club, newComments = 0 }: ClubCardProps) {
             className="relative flex flex-col gap-4 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm transition hover:-translate-y-0.5 hover:border-primary hover:shadow-lg"
         >
             {/* A bubble like in a messaging app, half over the top right corner.
-                The card stays one link: the club's page shows which books have new comments */}
-            {newComments > 0 && (
+                The card stays one link: the club's page shows what's new on which book */}
+            {newTotal > 0 && (
                 <span className="absolute -top-2.5 -right-2.5 flex h-7 items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-semibold text-primary-foreground shadow-md ring-2 ring-background">
-                    <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span aria-hidden="true">{newComments > 9 ? "9+" : newComments}</span>
-                    <span className="sr-only">
-                        {newComments === 1 ? "1 new comment" : `${newComments} new comments`}
-                    </span>
+                    <BubbleIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span aria-hidden="true">{newTotal > 9 ? "9+" : newTotal}</span>
+                    <span className="sr-only">{describeNew(newComments, newReactions)}</span>
                 </span>
             )}
 
             {/* pr-8 keeps a long name from going under the bubble */}
-            <h3 className={`font-serif text-lg leading-tight font-semibold ${newComments > 0 ? "pr-8" : ""}`}>
+            <h3 className={`font-serif text-lg leading-tight font-semibold ${newTotal > 0 ? "pr-8" : ""}`}>
                 {club.name}
             </h3>
 
