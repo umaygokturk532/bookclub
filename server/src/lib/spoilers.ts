@@ -1,18 +1,13 @@
-import type { Comment, UserBook } from "../generated/prisma/client.js";
+import type { Comment } from "../generated/prisma/client.js";
+import { getCommentPercent, getReaderPercent, type ChapterMap, type ReaderCopy } from "./places.js";
 
-// The reader's own copy of the book, with the book's page count for when they didn't type their own
-type ReaderCopy = UserBook & { book: { pageCount: number | null } };
-
-// How far the reader is, as a fraction: number out of total, in the unit they saved.
-// null if we don't know the total
-function getReaderFraction(copy: ReaderCopy) {
-    if (copy.progressUnit === "PERCENT") return { number: copy.currentPercent, total: 100 };
-    if (copy.progressUnit === "CHAPTERS") {
-        return copy.totalChapters ? { number: copy.currentChapter, total: copy.totalChapters } : null;
-    }
-    const pages = copy.totalPages ?? copy.book.pageCount;
-    return pages ? { number: copy.currentPage, total: pages } : null;
+// Known chapters for the comment's total number of chapters, and for the reader's
+export interface KnownChapters {
+    forComment: ChapterMap;
+    forReader: ChapterMap;
 }
+
+const noChapters: KnownChapters = { forComment: new Map(), forReader: new Map() };
 
 // THE SPOILER RULE. Can this reader see this comment? Every comment goes through here
 // before the server sends it.
@@ -21,13 +16,18 @@ function getReaderFraction(copy: ReaderCopy) {
 // - If your copy is on Finished, everything is open.
 // - If it's on To be read, or not on your shelves at all, every comment with a place is hidden.
 // - On Reading now: if the comment is about a chapter and you also save chapters, we compare
-//   chapter with chapter. Otherwise we compare how far each one is in the book (number / total),
-//   because two copies can have different page counts.
+//   chapter with chapter.
+// - Otherwise we compare percent with percent, worked out in lib/places.ts for both the comment
+//   and you, so it always agrees with what the page shows. Nothing is rounded first. Two copies
+//   can have different page counts, so page numbers are never compared directly. A chapter
+//   comment uses the percent the writer typed, else the known one for that chapter, else
+//   number / total. Your own chapter uses the known percent, else number / total.
 // - If we can't work it out, for example because a total is missing, it stays hidden.
 export function canSeeComment(
-    comment: Pick<Comment, "userId" | "placeUnit" | "placeNumber" | "placeTotal">,
+    comment: Pick<Comment, "userId" | "placeUnit" | "placeNumber" | "placeTotal" | "placePercent">,
     readerId: string,
-    copy: ReaderCopy | null
+    copy: ReaderCopy | null,
+    known: KnownChapters = noChapters
 ) {
     const { placeUnit, placeNumber, placeTotal } = comment;
 
@@ -40,10 +40,14 @@ export function canSeeComment(
         return copy.currentChapter >= placeNumber;
     }
 
-    const reader = getReaderFraction(copy);
-    if (!reader || !placeTotal) return false;
+    if (!placeTotal) return false;
+    const place = { unit: placeUnit, number: placeNumber, total: placeTotal, percent: comment.placePercent };
+    const commentPercent =
+        getCommentPercent(place, known.forComment) ??
+        // A chapter we don't know: number / total, as the rule always did
+        (placeNumber * 100) / placeTotal;
+    const readerPercent = getReaderPercent(copy, known.forReader);
 
-    // reader.number / reader.total >= placeNumber / placeTotal, without dividing.
-    // Multiplying both sides keeps the numbers exact, so nothing is rounded
-    return reader.number * placeTotal >= placeNumber * reader.total;
+    if (readerPercent === null) return false;
+    return readerPercent >= commentPercent;
 }

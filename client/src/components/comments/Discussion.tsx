@@ -1,11 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation } from "react-router";
 import CommentForm, { type StartPlace } from "@/components/comments/CommentForm";
 import CommentItem from "@/components/comments/CommentItem";
+import UnitSelect from "@/components/books/UnitSelect";
 import { Button } from "@/components/ui/button";
 import { getComments, markCommentsSeen, postComment } from "@/lib/comments";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
 import { reactionKey } from "@/lib/reactions";
-import type { MyBook, ProgressUnit } from "@/types/book";
+import {
+    commentOrders,
+    getSavedCommentOrder,
+    saveCommentOrder,
+    sortComments,
+    type CommentOrder,
+} from "@/lib/sort-comments";
+import type { KnownChapter, MyBook, ProgressUnit } from "@/types/book";
 import type { BookComment, CommentPlace } from "@/types/comment";
 
 const PAGE_SIZE = 20;
@@ -20,10 +29,38 @@ interface DiscussionProps {
     // Goes up after you save progress, start or finish the book, so we load the comments again
     // and the ones you've now reached open by themselves
     refreshKey: number;
+    // Where chapters are, for your own total number of chapters. ?? []: an older server
+    knownChapters?: KnownChapter[];
 }
 
-// The club's discussion of a book: a write box, then the comments, newest first
-function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionProps) {
+// How far you are in the book, as a percent, for "Closest to my place". null if you haven't
+// started. Finished is the end. A chapter uses its known percent, else number / total
+function getMyPercent(yourCopy: MyBook | null, knownChapters: KnownChapter[]) {
+    if (yourCopy?.shelf === "FINISHED") return 100;
+    if (yourCopy?.shelf !== "READING" || !yourCopy.progress) return null;
+
+    const progress = yourCopy.progress;
+    if (progress.unit === "CHAPTERS") {
+        const known = knownChapters.find((k) => k.chapter === progress.currentChapter);
+        if (known) return known.percent;
+    }
+    const { current, total } = describeProgress(progress);
+    if (progress.unit === "PERCENT") return current;
+    return total ? (current * 100) / total : null;
+}
+
+// The club's discussion of a book: a write box, then the comments in the order you picked
+function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters = [] }: DiscussionProps) {
+    const { hash } = useLocation();
+    // Coming from "What's new" (#discussion) starts with the newest, so you see the new ones.
+    // That doesn't change the order you saved
+    const [order, setOrder] = useState<CommentOrder>(() =>
+        hash === "#discussion" ? "Newest first" : getSavedCommentOrder()
+    );
+    // Comments you posted on this page. They always show, wherever they are in the order
+    const [yourNewIds, setYourNewIds] = useState<string[]>([]);
+    // The comment to scroll to after it's on the screen
+    const [scrollToId, setScrollToId] = useState<string | null>(null);
     // null means we're still waiting for the server
     const [comments, setComments] = useState<BookComment[] | null>(null);
     const [error, setError] = useState("");
@@ -104,6 +141,27 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     }, [loadedUpTo, clubId, bookId]);
 
     const notStarted = !yourCopy || yourCopy.shelf === "TO_READ";
+    const myPercent = getMyPercent(yourCopy, knownChapters);
+    // "Closest to my place" only makes sense once you've started
+    const orderOptions = commentOrders
+        .filter((o) => o !== "Closest to my place" || myPercent !== null)
+        .map((o) => ({ value: o, name: o }));
+    const shownOrder = orderOptions.some((o) => o.value === order) ? order : "Newest first";
+
+    function handleOrderChange(newOrder: CommentOrder) {
+        setOrder(newOrder);
+        saveCommentOrder(newOrder);
+    }
+
+    // Scroll softly to a comment you just posted, once it's on the screen.
+    // No animation with "reduce motion"
+    useEffect(() => {
+        if (!scrollToId) return;
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document
+            .getElementById(`comment-${scrollToId}`)
+            ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+    }, [scrollToId]);
 
     // The numbers to fill in when you pick a unit, from your own copy.
     // A finished book is at the end, whatever was saved before
@@ -125,6 +183,9 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     async function handlePost(text: string, place: CommentPlace | null) {
         const comment = await postComment(clubId, bookId, { text, place });
         setComments((current) => [comment, ...(current ?? [])]);
+        // It always shows, also if it belongs far down the list, and we scroll to it
+        setYourNewIds((ids) => [...ids, comment.id]);
+        setScrollToId(comment.id);
         // Also load what others wrote in the meantime. They get the "New" pill
         loadComments();
     }
@@ -160,10 +221,15 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
             );
         }
 
+        // The first ones in your order, plus the ones you just posted. Changing the order keeps
+        // every comment's open boxes and text, because each one keeps its key
+        const sorted = sortComments(comments, shownOrder, myPercent);
+        const visible = sorted.filter((c, index) => index < shown || yourNewIds.includes(c.id));
+
         return (
             <>
                 <ul aria-label="Comments">
-                    {comments.slice(0, shown).map((comment) => (
+                    {visible.map((comment) => (
                         <CommentItem
                             key={comment.id}
                             // A comment you revealed shows its text, unless the server now sends it open
@@ -174,6 +240,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                             newIds={newIds}
                             onReplyPosted={loadComments}
                             getStartPlace={getStartPlace}
+                            knownChapters={knownChapters}
                             onReveal={(full) => setRevealed((current) => ({ ...current, [comment.id]: full }))}
                             onUpdate={(change) => updateComment(comment.id, change)}
                             onRemove={() =>
@@ -182,10 +249,10 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                         />
                     ))}
                 </ul>
-                {comments.length > shown && (
+                {visible.length < sorted.length && (
                     <div className="border-t border-border pt-5 text-center">
                         <Button size="lg" variant="outline" onClick={() => setShown(shown + PAGE_SIZE)}>
-                            Show older comments
+                            Show more comments
                         </Button>
                     </div>
                 )}
@@ -196,7 +263,23 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     return (
         // id="discussion": a link ending in #discussion scrolls here
         <section id="discussion" className="scroll-mt-6 rounded-xl border border-border bg-card p-5 text-card-foreground">
-            <h2 className="mb-4 font-serif text-lg font-semibold">Discussion</h2>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <h2 className="font-serif text-lg font-semibold">Discussion</h2>
+                {/* Only with 2 or more comments, when there's something to sort */}
+                {comments && comments.length >= 2 && (
+                    <div className="flex items-center gap-1 text-sm">
+                        <span className="text-muted-foreground" aria-hidden="true">
+                            Sort by
+                        </span>
+                        <UnitSelect
+                            label="Sort comments by"
+                            value={shownOrder}
+                            options={orderOptions}
+                            onChange={handleOrderChange}
+                        />
+                    </div>
+                )}
+            </div>
             <div className="mb-5">
                 <CommentForm
                     label="Write a comment"
@@ -205,6 +288,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                     initialPlace={null}
                     startUnit={getStartUnit()}
                     getStartPlace={getStartPlace}
+                    knownChapters={knownChapters}
                     clearAfterSubmit
                     onSubmit={handlePost}
                 />

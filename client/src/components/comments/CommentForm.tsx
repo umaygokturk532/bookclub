@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { authClient } from "@/lib/auth-client";
 import { describePlace } from "@/lib/comments";
-import type { ProgressUnit } from "@/types/book";
+import type { KnownChapter, ProgressUnit } from "@/types/book";
 import type { CommentPlace } from "@/types/comment";
 
 const MAX_TEXT_LENGTH = 2000;
@@ -50,6 +50,8 @@ interface CommentFormProps {
     startUnit?: ProgressUnit;
     // The numbers to fill in when you pick a unit, from your own copy
     getStartPlace?: (unit: ProgressUnit) => StartPlace;
+    // Where chapters are, for your own total number of chapters, to fill in a chapter's percent
+    knownChapters?: KnownChapter[];
     // A new comment's box empties after posting. Edit and reply boxes close instead
     clearAfterSubmit?: boolean;
     autoFocus?: boolean;
@@ -73,6 +75,7 @@ function CommentForm({
     initialPlace,
     startUnit,
     getStartPlace,
+    knownChapters = [],
     clearAfterSubmit = false,
     autoFocus = false,
     onSubmit,
@@ -112,6 +115,14 @@ function CommentForm({
     // It's kept until you post, then the box follows your progress again
     const [chosen, setChosen] = useState<PlaceState | null>(null);
     const { unit, number, total, knowsTotal } = chosen ?? autoPlace;
+    // Chapter percents you typed yourself, for each total and chapter, like "28/12".
+    // Editing starts with the comment's own percent
+    const [typedPercents, setTypedPercents] = useState<Record<string, string>>(() =>
+        initialPlace?.unit === "CHAPTERS" && initialPlace.percent != null
+            ? { [`${initialPlace.total}/${initialPlace.number}`]: String(initialPlace.percent) }
+            : {}
+    );
+    const [typedPercent, setTypedPercent] = useState(false);
     const [isFocused, setIsFocused] = useState(autoFocus);
     const [error, setError] = useState("");
     const [sending, setSending] = useState(false);
@@ -120,7 +131,21 @@ function CommentForm({
     // The bottom row shows while you use the box or there's text in it.
     // Reply and edit boxes always show it, so Cancel is always there
     const isOpen = isFocused || text !== "" || Boolean(onCancel);
-    const isChanged = text !== initialText || chosen !== null;
+    const isChanged = text !== initialText || chosen !== null || typedPercent;
+
+    // The chapter's percent: what you typed for this chapter, else the known one, else empty.
+    // Known chapters are for your own total number of chapters, so only then do we use them.
+    // Changing the chapter number shows that chapter's percent, and never overwrites one you typed
+    const percentKey = `${total}/${number}`;
+    function getChapterPercent() {
+        if (percentKey in typedPercents) return typedPercents[percentKey];
+        const yourTotal = getStartPlace?.("CHAPTERS").total;
+        if (String(yourTotal) !== total) return "";
+        const known = knownChapters.find((k) => String(k.chapter) === number.trim());
+        // A middle value can be a half, so we round it for the box
+        return known ? String(Math.round(known.percent)) : "";
+    }
+    const chapterPercent = getChapterPercent();
 
     // The box grows with the text. We measure the text's real height (scrollHeight) after every
     // change. max-h-60 stops it at about 10 lines, then it scrolls. Works in every browser
@@ -158,7 +183,16 @@ function CommentForm({
         if (!number.trim() || !Number.isInteger(placeNumber) || placeNumber < 0 || placeNumber > totalNumber) {
             return { error: `Type a ${word} from 0 to ${totalNumber}.` };
         }
-        return { place: { unit, number: placeNumber, total: totalNumber } };
+
+        // Only for chapters, and optional: empty is fine
+        let percent: number | null = null;
+        if (unit === "CHAPTERS" && chapterPercent.trim()) {
+            percent = Number(chapterPercent);
+            if (!Number.isInteger(percent) || percent < 0 || percent > 100) {
+                return { error: "Type a percent from 0 to 100, or leave it empty." };
+            }
+        }
+        return { place: { unit, number: placeNumber, total: totalNumber, percent } };
     }
 
     // The small line that explains the choice
@@ -194,6 +228,8 @@ function CommentForm({
                 setText("");
                 // The next comment starts from your newest progress again
                 setChosen(null);
+                setTypedPercents({});
+                setTypedPercent(false);
             }
         } catch (err) {
             // Keep what you typed, so you can try again
@@ -332,6 +368,30 @@ function CommentForm({
                                     <ArrowUp className="h-4 w-4" aria-hidden="true" />
                                 </Button>
                             </div>
+                        </div>
+                    )}
+
+                    {/* Only for chapters: where the chapter is in the book. It wraps on phones */}
+                    {isOpen && withPlace && unit === "CHAPTERS" && (
+                        <div className="mt-2 border-t border-border pt-2">
+                            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
+                                <span aria-hidden="true">Chapter {number.trim() || "…"} is at about</span>
+                                <Input
+                                    value={chapterPercent}
+                                    onChange={(e) => {
+                                        setTypedPercents({ ...typedPercents, [percentKey]: e.target.value });
+                                        setTypedPercent(true);
+                                    }}
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    aria-label={`How far into the book chapter ${number.trim()} is, in percent. Optional`}
+                                    className="h-8 w-14 rounded-full border-border bg-card px-1 text-center dark:bg-card"
+                                />
+                                <span aria-hidden="true">% of the book</span>
+                            </div>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                                Optional. Your e-reader shows it. It helps members who read by page or percent.
+                            </p>
                         </div>
                     )}
                 </div>

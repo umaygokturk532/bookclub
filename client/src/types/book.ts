@@ -66,7 +66,15 @@ export interface MyBookDetails extends MyBook {
     clubs?: BookClub[];
 }
 
+// Where a chapter is in the book, from what members typed: chapter 12 is at 43%
+export interface KnownChapter {
+    chapter: number;
+    percent: number;
+}
+
 // A club's page for a book
 export interface ClubBookDetails extends MyBook {
     clubName?: string;
+    // For your own total number of chapters. Optional, because an older server doesn't send it
+    knownChapters?: KnownChapter[];
 }

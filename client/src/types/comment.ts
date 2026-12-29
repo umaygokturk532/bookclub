@@ -5,6 +5,15 @@ export interface CommentPlace {
     unit: ProgressUnit;
     number: number;
     total: number;
+    // Only for chapters: how far into the book the writer said it is, 0 to 100. Optional
+    percent?: number | null;
+}
+
+// A place in the reader's own unit, for example "About page 112". isConverted is true when it
+// isn't exactly how it was written, so we can show how it was
+export interface ReaderPlace {
+    text: string;
+    isConverted: boolean;
 }
 
 // The five emoji: ❤️ 😂 😮 😢 🤔
@@ -52,6 +61,10 @@ export interface BookComment extends Omit<CommentReply, "text" | "replyToId"> {
     replyCount: number;
     // The newest time in the whole chain, also replies you can't see
     latestAt?: string;
+    // The place in your own unit. Optional, because an older server doesn't send it
+    readerPlace?: ReaderPlace | null;
+    // How far into the book it is, as an exact percent, only for sorting
+    sortPercent?: number | null;
     // A reply in the chain is new. Also sent for hidden comments, without saying anything else
     hasNewReplies?: boolean;
     text?: string;

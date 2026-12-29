@@ -8,6 +8,7 @@ import {
     getReaders,
     updateClubShelves,
 } from "../lib/member-shelves.js";
+import { getKnownChapters } from "../lib/places.js";
 import { prisma } from "../lib/prisma.js";
 import { getSuggestedChapters, isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
 import { commentsRouter } from "./comments.js";
@@ -88,7 +89,18 @@ clubBooksRouter.get("/:id/books/:bookId", async (req, res) => {
     }
 
     const [book] = await withReaders(id, [clubBook], req.user!.id);
-    res.json({ ...book, clubName: clubBook.club.name });
+
+    // Known chapters for your own total number of chapters, so the write box can fill them in
+    const yourCopy = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId: req.user!.id, bookId } },
+        select: { totalChapters: true },
+    });
+    const known = (await getKnownChapters(bookId))(yourCopy?.totalChapters ?? null);
+    const knownChapters = [...known]
+        .map(([chapter, percent]) => ({ chapter, percent }))
+        .sort((a, b) => a.chapter - b.chapter);
+
+    res.json({ ...book, clubName: clubBook.club.name, knownChapters });
 });
 
 // POST /api/clubs/:id/books — add a book to the club

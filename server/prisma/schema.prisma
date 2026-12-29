@@ -217,31 +217,34 @@ model ReadingGoal {
 // A comment or a reply in a club's discussion of a book. It belongs to the club and the book,
 // not to ClubBook, so the discussion is still there if the club removes the book and adds it again
 model Comment {
-  id          String        @id @default(cuid())
-  text        String
-  createdAt   DateTime      @default(now())
-  editedAt    DateTime?
+  id           String        @id @default(cuid())
+  text         String
+  createdAt    DateTime      @default(now())
+  editedAt     DateTime?
   // Where in the book it's about, for the spoiler rule. Empty means no spoilers.
   // Replies have no place of their own: they follow their parent
-  placeUnit   ProgressUnit?
-  placeNumber Int?
-  placeTotal  Int?
-  clubId      String
-  club        Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
-  bookId      String
-  book        Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  placeUnit    ProgressUnit?
+  placeNumber  Int?
+  placeTotal   Int?
+  // Only for chapter comments: how far into the book that chapter is, from 0 to 100.
+  // Members type it from their e-reader. It helps readers who use pages or percent
+  placePercent Int?
+  clubId       String
+  club         Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId       String
+  book         Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   // Only for replies: the comment it answers. Deleting that comment deletes its replies
-  parentId    String?
-  parent      Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies     Comment[]     @relation("Replies")
+  parentId     String?
+  parent       Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies      Comment[]     @relation("Replies")
   // Only for replies: the reply it answers, so people can answer each other. Empty means it
   // answers the comment at the top. If that reply is deleted, its answers move up to the top comment
-  replyToId   String?
-  replyTo     Comment?      @relation("Answers", fields: [replyToId], references: [id], onDelete: SetNull)
-  answers     Comment[]     @relation("Answers")
-  reactions   Reaction[]
+  replyToId    String?
+  replyTo      Comment?      @relation("Answers", fields: [replyToId], references: [id], onDelete: SetNull)
+  answers      Comment[]     @relation("Answers")
+  reactions    Reaction[]
 
   @@index([clubId, bookId, createdAt])
   @@index([parentId])

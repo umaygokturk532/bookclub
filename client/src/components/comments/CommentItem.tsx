@@ -7,8 +7,8 @@ import CommentForm, { type StartPlace } from "@/components/comments/CommentForm"
 import { Button } from "@/components/ui/button";
 import { EMOJI, reactionKey } from "@/lib/reactions";
 import { deleteComment, describePlace, editComment, formatTimeAgo, getComment, postComment } from "@/lib/comments";
-import type { ProgressUnit } from "@/types/book";
-import type { BookComment, CommentPlace, CommentReply } from "@/types/comment";
+import type { KnownChapter, ProgressUnit } from "@/types/book";
+import type { BookComment, CommentPlace, CommentReply, ReaderPlace } from "@/types/comment";
 
 // Flat text buttons under a comment. min-h-9 makes them easy to tap on a phone
 const textButton =
@@ -34,25 +34,54 @@ function NewPill() {
     );
 }
 
+// The place in your own unit, from the server. An older server doesn't send it,
+// then we show the place as it was written
+function getShownPlace(place?: CommentPlace | null, readerPlace?: ReaderPlace | null): ReaderPlace | null {
+    if (readerPlace) return readerPlace;
+    return place ? { text: capitalize(describePlace(place)), isConverted: false } : null;
+}
+
+interface PlaceTextProps {
+    place: CommentPlace | null;
+    shown: ReaderPlace;
+}
+
+// The place in your unit. When it was converted, hovering shows how it was written,
+// and screen readers hear it too
+function PlaceText({ place, shown }: PlaceTextProps) {
+    if (!shown.isConverted || !place) return <>{shown.text}</>;
+    const writtenAs = `Written as ${describePlace(place)}`;
+    return (
+        <span title={writtenAs}>
+            {shown.text}
+            <span className="sr-only"> ({writtenAs.toLowerCase()})</span>
+        </span>
+    );
+}
+
 interface MetaProps {
     item: CommentReply | BookComment;
     place?: CommentPlace | null;
+    readerPlace?: ReaderPlace | null;
     isNew: boolean;
 }
 
-// "Sam  Page 144 · 2 hours ago · edited  [New]"
-function Meta({ item, place, isNew }: MetaProps) {
-    const parts = [
-        place ? capitalize(describePlace(place)) : null,
-        formatTimeAgo(item.createdAt),
-        item.editedAt ? "edited" : null,
-    ].filter(Boolean);
+// "Sam  About page 112 · 2 hours ago · edited  [New]"
+function Meta({ item, place, readerPlace, isNew }: MetaProps) {
+    const shownPlace = getShownPlace(place, readerPlace);
+    const parts = [formatTimeAgo(item.createdAt), item.editedAt ? "edited" : null].filter(Boolean);
 
     return (
         <p className="text-sm">
             <span className="font-medium">{item.writer.name}</span>
             {item.isYours && <span className="text-muted-foreground"> (you)</span>}{" "}
             <span className="text-xs text-muted-foreground">
+                {shownPlace && (
+                    <>
+                        <PlaceText place={place ?? null} shown={shownPlace} />
+                        {" · "}
+                    </>
+                )}
                 <time dateTime={item.createdAt}>{parts.join(" · ")}</time>
             </span>
             {isNew && <NewPill />}
@@ -93,6 +122,8 @@ interface CommentItemProps {
     // After you post a reply, so the discussion also loads what others wrote meanwhile
     onReplyPosted: () => void;
     getStartPlace: (unit: ProgressUnit) => StartPlace;
+    // Where chapters are, for editing a chapter comment
+    knownChapters: KnownChapter[];
     // After "Show it": the comment with its text, until you leave the page
     onReveal: (comment: BookComment) => void;
     // Changes this comment in the list, for example after a new reply
@@ -109,6 +140,7 @@ function CommentItem({
     newIds,
     onReplyPosted,
     getStartPlace,
+    knownChapters,
     onReveal,
     onUpdate,
     onRemove,
@@ -361,7 +393,11 @@ function CommentItem({
     }
 
     function renderHidden() {
-        const where = comment.place ? describePlace(comment.place) : "a later part";
+        // "Sam wrote about page 112.": the place in your own unit, without its own "About"
+        const shownPlace = getShownPlace(comment.place, comment.readerPlace);
+        const where = shownPlace
+            ? shownPlace.text.replace(/^About /, "").replace(/^./, (letter) => letter.toLowerCase())
+            : "a later part";
         const replyText = comment.replyCount === 1 ? "1 reply" : `${comment.replyCount} replies`;
 
         return (
@@ -418,7 +454,12 @@ function CommentItem({
     function renderOpen() {
         return (
             <>
-                <Meta item={comment} place={comment.place} isNew={newIds.has(comment.id)} />
+                <Meta
+                    item={comment}
+                    place={comment.place}
+                    readerPlace={comment.readerPlace}
+                    isNew={newIds.has(comment.id)}
+                />
                 <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{comment.text}</p>
                 <ReactionBar
                     clubId={clubId}
@@ -476,7 +517,8 @@ function CommentItem({
     }
 
     return (
-        <li className="border-t border-border py-6">
+        // The id lets the discussion scroll to a comment you just posted
+        <li id={`comment-${comment.id}`} className="border-t border-border py-6">
             {isEditing ? (
                 <>
                     {/* The same box as writing, in the same place */}
@@ -486,6 +528,7 @@ function CommentItem({
                         initialText={comment.text}
                         initialPlace={comment.place}
                         getStartPlace={getStartPlace}
+                        knownChapters={knownChapters}
                         autoFocus
                         onSubmit={handleEdit}
                         onCancel={() => setIsEditing(false)}

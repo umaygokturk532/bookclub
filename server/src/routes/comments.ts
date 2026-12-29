@@ -4,6 +4,12 @@ import { prisma } from "../lib/prisma.js";
 import { getSeenSince } from "../lib/new-comments.js";
 import { getReactions, isReactionEmoji, type Reactions } from "../lib/reactions.js";
 import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "../lib/shelf-books.js";
+import {
+    describeForReader,
+    getKnownChapters,
+    getSortPercent,
+    type ReaderCopy,
+} from "../lib/places.js";
 import { canSeeComment } from "../lib/spoilers.js";
 
 const MAX_TEXT_LENGTH = 2000;
@@ -36,9 +42,44 @@ function toBase(comment: Reply, yourId: string, isOwner: boolean) {
     };
 }
 
+// The place as it was written, for editing. percent is only for chapters
 function toPlace(comment: Reply) {
     if (!comment.placeUnit || comment.placeNumber === null || comment.placeTotal === null) return null;
-    return { unit: comment.placeUnit, number: comment.placeNumber, total: comment.placeTotal };
+    return {
+        unit: comment.placeUnit,
+        number: comment.placeNumber,
+        total: comment.placeTotal,
+        percent: comment.placePercent,
+    };
+}
+
+// Your own copy of the book and the known chapters, for showing places in your own unit
+async function getReaderContext(userId: string, bookId: string) {
+    const copy = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId, bookId } },
+        include: { book: { select: { pageCount: true } } },
+    });
+    const knownOf = await getKnownChapters(bookId);
+    return { copy, knownOf };
+}
+
+type ReaderContext = Awaited<ReturnType<typeof getReaderContext>>;
+
+// Known chapters for the comment's total, and for the reader's total
+function getKnown(comment: Reply, { copy, knownOf }: ReaderContext) {
+    return { forComment: knownOf(comment.placeTotal), forReader: knownOf(copy?.totalChapters ?? null) };
+}
+
+// The place in the reader's own unit, and an exact percent for sorting. Both null without a place
+function getPlaceInfo(comment: Reply, context: ReaderContext) {
+    const place = toPlace(comment);
+    if (!place) return { readerPlace: null, sortPercent: null };
+
+    const known = getKnown(comment, context);
+    return {
+        readerPlace: describeForReader(place, context.copy as ReaderCopy | null, known.forComment, known.forReader),
+        sortPercent: getSortPercent(place, known.forComment),
+    };
 }
 
 // The reactions on each comment, from getReactions. A new comment has none yet
@@ -85,7 +126,12 @@ function toHiddenComment(comment: CommentWithReplies, yourId: string, isOwner: b
     };
 }
 
-type Place = { unit: "PAGES" | "CHAPTERS" | "PERCENT"; number: number; total: number } | null;
+type Place = {
+    unit: "PAGES" | "CHAPTERS" | "PERCENT";
+    number: number;
+    total: number;
+    percent: number | null;
+} | null;
 
 // Checks the text. Gives back an error, or the trimmed text
 function readText(text: unknown) {
@@ -117,7 +163,16 @@ function readPlace(place: any): { error: string } | { place: Place } {
         return { error: `Type a ${word} from 0 to ${total}.` };
     }
 
-    return { place: { unit, number, total } };
+    // Only for chapters: how far into the book the chapter is. Empty is fine
+    let percent: number | null = null;
+    if (unit === "CHAPTERS" && place.percent != null && place.percent !== "") {
+        percent = place.percent;
+        if (!Number.isInteger(percent) || percent! < 0 || percent! > 100) {
+            return { error: "Type a percent from 0 to 100, or leave it empty." };
+        }
+    }
+
+    return { place: { unit, number, total, percent } };
 }
 
 // Finds a comment, but only if it belongs to this club and this book
@@ -142,11 +197,9 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
     const seenSince = await getSeenSince(yourId, id, bookId, res.locals.joinedAt);
     const isNew = (c: Reply) => c.userId !== yourId && c.createdAt > seenSince;
 
-    // Your own copy decides which comments are open
-    const yourCopy = await prisma.userBook.findUnique({
-        where: { userId_bookId: { userId: yourId, bookId } },
-        include: { book: { select: { pageCount: true } } },
-    });
+    // Your own copy decides which comments are open, and how places show
+    const context = await getReaderContext(yourId, bookId);
+    const yourCopy = context.copy;
 
     // Your own comments and replies. New reactions from others on them count as new
     const yourCommentIds = new Set(
@@ -154,7 +207,7 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
     );
 
     // Which comments are open for you. Only their reactions are loaded, with one query
-    const isOpen = new Map(comments.map((c) => [c.id, canSeeComment(c, yourId, yourCopy)]));
+    const isOpen = new Map(comments.map((c) => [c.id, canSeeComment(c, yourId, yourCopy, getKnown(c, context))]));
     const reactionsOf = await getReactions(
         comments.filter((c) => isOpen.get(c.id)).flatMap(getChainIds),
         yourId,
@@ -178,6 +231,7 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
                 ...reactionTimes.filter((r) => chainIds.has(r.commentId)).map((r) => r.createdAt),
             ].reduce((latest, time) => (time > latest ? time : latest), comment.createdAt);
             const extra = {
+                ...getPlaceInfo(comment, context),
                 isNew: isNew(comment),
                 latestAt,
                 // Only true or false, never who wrote the new replies or what they say
@@ -249,7 +303,11 @@ commentsRouter.get("/:id/books/:bookId/comments/:commentId", async (req, res) =>
 
     // You chose to see it, so its reactions come too
     const reactionsOf = await getReactions(getChainIds(comment), req.user!.id);
-    res.json(toOpenComment(comment, req.user!.id, res.locals.role === "OWNER", reactionsOf));
+    const context = await getReaderContext(req.user!.id, bookId);
+    res.json({
+        ...toOpenComment(comment, req.user!.id, res.locals.role === "OWNER", reactionsOf),
+        ...getPlaceInfo(comment, context),
+    });
 });
 
 // POST .../comments — write a comment, or a reply with parentId (always the comment at the top).
@@ -324,12 +382,14 @@ commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
             placeUnit: place?.unit ?? null,
             placeNumber: place?.number ?? null,
             placeTotal: place?.total ?? null,
+            placePercent: place?.percent ?? null,
         },
         include: withReplies,
     });
 
     res.status(201).json({
         ...toOpenComment(created, req.user!.id, res.locals.role === "OWNER"),
+        ...getPlaceInfo(created, await getReaderContext(req.user!.id, bookId)),
         replyToId: created.replyToId,
     });
 });
@@ -367,6 +427,7 @@ commentsRouter.patch("/:id/books/:bookId/comments/:commentId", async (req, res) 
         data.placeUnit = place?.unit ?? null;
         data.placeNumber = place?.number ?? null;
         data.placeTotal = place?.total ?? null;
+        data.placePercent = place?.percent ?? null;
     }
 
     const saved = await prisma.comment.update({
@@ -379,6 +440,7 @@ commentsRouter.patch("/:id/books/:bookId/comments/:commentId", async (req, res) 
     const reactionsOf = await getReactions(getChainIds(saved), req.user!.id);
     res.json({
         ...toOpenComment(saved, req.user!.id, res.locals.role === "OWNER", reactionsOf),
+        ...getPlaceInfo(saved, await getReaderContext(req.user!.id, bookId)),
         replyToId: saved.replyToId,
     });
 });

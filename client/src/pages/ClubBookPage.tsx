@@ -135,6 +135,7 @@ function ClubBookPage() {
                                 book={book}
                                 yourCopy={yourCopy}
                                 refreshKey={refreshKey}
+                                knownChapters={book.knownChapters}
                             />
                         </div>
                     </div>
