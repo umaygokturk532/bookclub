@@ -23,6 +23,14 @@ const placeOptions: { value: PlaceUnit; name: string }[] = [
     { value: "PERCENT", name: "%" },
 ];
 
+// What the "About" pill holds. Inputs always hold text
+interface PlaceState {
+    unit: PlaceUnit;
+    number: string;
+    total: string;
+    knowsTotal: boolean;
+}
+
 // The number and total to start with for a unit. total is null if we don't know it
 export interface StartPlace {
     number: number | null;
@@ -91,18 +99,19 @@ function CommentForm({
         };
     }
 
-    // What the box starts with. Only worked out once, when it opens
-    const [first] = useState(() => {
-        const unit: PlaceUnit = initialPlace?.unit ?? startUnit ?? "NONE";
-        const numbers = unit === "NONE" ? null : getNumbers(unit);
-        return { unit, number: numbers?.number ?? "", total: numbers?.total ?? "", knowsTotal: numbers?.knowsTotal ?? false };
-    });
+    // The place from your newest progress, or the comment's own place when editing.
+    // It's worked out again every time, so it follows when you save progress, start or finish
+    const autoUnit: PlaceUnit = initialPlace?.unit ?? startUnit ?? "NONE";
+    const autoPlace: PlaceState =
+        autoUnit === "NONE"
+            ? { unit: "NONE", number: "", total: "", knowsTotal: false }
+            : { unit: autoUnit, ...getNumbers(autoUnit) };
 
     const [text, setText] = useState(initialText);
-    const [unit, setUnit] = useState<PlaceUnit>(first.unit);
-    const [number, setNumber] = useState(first.number);
-    const [total, setTotal] = useState(first.total);
-    const [knowsTotal, setKnowsTotal] = useState(first.knowsTotal);
+    // The place you picked yourself. null means the box follows your progress.
+    // It's kept until you post, then the box follows your progress again
+    const [chosen, setChosen] = useState<PlaceState | null>(null);
+    const { unit, number, total, knowsTotal } = chosen ?? autoPlace;
     const [isFocused, setIsFocused] = useState(autoFocus);
     const [error, setError] = useState("");
     const [sending, setSending] = useState(false);
@@ -111,8 +120,7 @@ function CommentForm({
     // The bottom row shows while you use the box or there's text in it.
     // Reply and edit boxes always show it, so Cancel is always there
     const isOpen = isFocused || text !== "" || Boolean(onCancel);
-    const isChanged =
-        text !== initialText || unit !== first.unit || number !== first.number || total !== first.total;
+    const isChanged = text !== initialText || chosen !== null;
 
     // The box grows with the text. We measure the text's real height (scrollHeight) after every
     // change. max-h-60 stops it at about 10 lines, then it scrolls. Works in every browser
@@ -122,16 +130,19 @@ function CommentForm({
         textarea.style.height = `${textarea.scrollHeight}px`;
     }, [text]);
 
-    // Picking a unit fills in its numbers
+    // Picking a unit fills in its numbers. From now on the place is your own choice
     function handleUnitChange(newUnit: PlaceUnit) {
-        setUnit(newUnit);
         setError("");
-        if (newUnit === "NONE") return;
+        setChosen(
+            newUnit === "NONE"
+                ? { unit: "NONE", number: "", total: "", knowsTotal: false }
+                : { unit: newUnit, ...getNumbers(newUnit) }
+        );
+    }
 
-        const numbers = getNumbers(newUnit);
-        setNumber(numbers.number);
-        setTotal(numbers.total);
-        setKnowsTotal(numbers.knowsTotal);
+    // Typing a number also makes the place your own choice
+    function changePlace(changes: Partial<PlaceState>) {
+        setChosen({ ...(chosen ?? autoPlace), ...changes });
     }
 
     // The place you picked, or an error. Number("abc") is NaN, and isInteger says no to that
@@ -179,7 +190,11 @@ function CommentForm({
         setSending(true);
         try {
             await onSubmit(text.trim(), result.place);
-            if (clearAfterSubmit) setText("");
+            if (clearAfterSubmit) {
+                setText("");
+                // The next comment starts from your newest progress again
+                setChosen(null);
+            }
         } catch (err) {
             // Keep what you typed, so you can try again
             setError((err as Error).message);
@@ -262,7 +277,7 @@ function CommentForm({
                                     {unit !== "NONE" && (
                                         <Input
                                             value={number}
-                                            onChange={(e) => setNumber(e.target.value)}
+                                            onChange={(e) => changePlace({ number: e.target.value })}
                                             inputMode="numeric"
                                             autoComplete="off"
                                             aria-label={
@@ -280,7 +295,7 @@ function CommentForm({
                                             <span aria-hidden="true">of</span>
                                             <Input
                                                 value={total}
-                                                onChange={(e) => setTotal(e.target.value)}
+                                                onChange={(e) => changePlace({ total: e.target.value })}
                                                 inputMode="numeric"
                                                 autoComplete="off"
                                                 aria-label={

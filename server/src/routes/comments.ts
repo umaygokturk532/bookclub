@@ -1,7 +1,8 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { getSeenSince } from "../lib/new-comments.js";
+import { getReactions, isReactionEmoji, type Reactions } from "../lib/reactions.js";
 import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "../lib/shelf-books.js";
 import { canSeeComment } from "../lib/spoilers.js";
 
@@ -40,13 +41,28 @@ function toPlace(comment: Reply) {
     return { unit: comment.placeUnit, number: comment.placeNumber, total: comment.placeTotal };
 }
 
-// An open comment, with its text and replies
-function toOpenComment(comment: CommentWithReplies, yourId: string, isOwner: boolean) {
+// The reactions on each comment, from getReactions. A new comment has none yet
+type ReactionsOf = (commentId: string) => Reactions;
+const noReactions: ReactionsOf = () => [];
+
+// The ids of a comment and its replies, to load their reactions
+function getChainIds(comment: CommentWithReplies) {
+    return [comment.id, ...comment.replies.map((reply) => reply.id)];
+}
+
+// An open comment, with its text, replies and reactions
+function toOpenComment(
+    comment: CommentWithReplies,
+    yourId: string,
+    isOwner: boolean,
+    reactionsOf: ReactionsOf = noReactions
+) {
     return {
         ...toBase(comment, yourId, isOwner),
         place: toPlace(comment),
         isHidden: false,
         text: comment.text,
+        reactions: reactionsOf(comment.id),
         replyCount: comment.replies.length,
         // Replies have no place of their own, they follow their parent.
         // replyToId is the reply it answers, or null for the comment at the top
@@ -54,11 +70,12 @@ function toOpenComment(comment: CommentWithReplies, yourId: string, isOwner: boo
             ...toBase(reply, yourId, isOwner),
             replyToId: reply.replyToId,
             text: reply.text,
+            reactions: reactionsOf(reply.id),
         })),
     };
 }
 
-// A hidden comment: never its text or its replies, only who wrote it, where and when
+// A hidden comment: never its text, replies or reactions, only who wrote it, where and when
 function toHiddenComment(comment: CommentWithReplies, yourId: string, isOwner: boolean) {
     return {
         ...toBase(comment, yourId, isOwner),
@@ -131,6 +148,13 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
         include: { book: { select: { pageCount: true } } },
     });
 
+    // Which comments are open for you. Only their reactions are loaded, with one query
+    const isOpen = new Map(comments.map((c) => [c.id, canSeeComment(c, yourId, yourCopy)]));
+    const reactionsOf = await getReactions(
+        comments.filter((c) => isOpen.get(c.id)).flatMap(getChainIds),
+        yourId
+    );
+
     res.json(
         comments.map((comment) => {
             // The newest time in the whole chain, so "seen" also covers replies you can't see
@@ -145,10 +169,10 @@ commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
                 hasNewReplies: comment.replies.some(isNew),
             };
 
-            if (!canSeeComment(comment, yourId, yourCopy)) {
+            if (!isOpen.get(comment.id)) {
                 return { ...toHiddenComment(comment, yourId, isOwner), ...extra };
             }
-            const open = toOpenComment(comment, yourId, isOwner);
+            const open = toOpenComment(comment, yourId, isOwner, reactionsOf);
             return {
                 ...open,
                 ...extra,
@@ -208,7 +232,9 @@ commentsRouter.get("/:id/books/:bookId/comments/:commentId", async (req, res) =>
         return;
     }
 
-    res.json(toOpenComment(comment, req.user!.id, res.locals.role === "OWNER"));
+    // You chose to see it, so its reactions come too
+    const reactionsOf = await getReactions(getChainIds(comment), req.user!.id);
+    res.json(toOpenComment(comment, req.user!.id, res.locals.role === "OWNER", reactionsOf));
 });
 
 // POST .../comments — write a comment, or a reply with parentId (always the comment at the top).
@@ -334,8 +360,10 @@ commentsRouter.patch("/:id/books/:bookId/comments/:commentId", async (req, res) 
         include: withReplies,
     });
 
+    // Editing keeps the reactions on the comment and its replies
+    const reactionsOf = await getReactions(getChainIds(saved), req.user!.id);
     res.json({
-        ...toOpenComment(saved, req.user!.id, res.locals.role === "OWNER"),
+        ...toOpenComment(saved, req.user!.id, res.locals.role === "OWNER", reactionsOf),
         replyToId: saved.replyToId,
     });
 });
@@ -359,3 +387,51 @@ commentsRouter.delete("/:id/books/:bookId/comments/:commentId", async (req, res)
     await prisma.comment.delete({ where: { id: comment.id } });
     res.status(204).end();
 });
+
+// PUT and DELETE .../comments/:commentId/reactions/:emoji — add or remove your own reaction.
+// Doing the same thing twice is fine. Sends back the comment's reactions as they are now
+async function setReaction(req: Request, res: Response, add: boolean) {
+    const { id, bookId, commentId, emoji } = req.params as Record<string, string>;
+    const userId = req.user!.id;
+
+    if (!isReactionEmoji(emoji)) {
+        res.status(400).json({ error: "Pick one of the five emoji." });
+        return;
+    }
+
+    const clubBook = await prisma.clubBook.findUnique({
+        where: { clubId_bookId: { clubId: id, bookId } },
+    });
+    if (!clubBook) {
+        res.status(404).json({ error: "Your club doesn't have this book." });
+        return;
+    }
+
+    // The comment must belong to this club and this book
+    const comment = await prisma.comment.findFirst({ where: { id: commentId, clubId: id, bookId } });
+    if (!comment) {
+        res.status(404).json({ error: "We couldn't find this comment." });
+        return;
+    }
+
+    if (add) {
+        // skipDuplicates: adding it twice changes nothing
+        await prisma.reaction.createMany({
+            data: { commentId, userId, emoji },
+            skipDuplicates: true,
+        });
+    } else {
+        // deleteMany: removing one that isn't there changes nothing
+        await prisma.reaction.deleteMany({ where: { commentId, userId, emoji } });
+    }
+
+    const reactionsOf = await getReactions([commentId], userId);
+    res.json({ reactions: reactionsOf(commentId) });
+}
+
+commentsRouter.put("/:id/books/:bookId/comments/:commentId/reactions/:emoji", (req, res) =>
+    setReaction(req, res, true)
+);
+commentsRouter.delete("/:id/books/:bookId/comments/:commentId/reactions/:emoji", (req, res) =>
+    setReaction(req, res, false)
+);

@@ -88,6 +88,7 @@ model User {
   goals         ReadingGoal[]
   comments      Comment[]
   visits        DiscussionVisit[]
+  reactions     Reaction[]
 
   @@unique([email])
   @@map("user")
@@ -240,6 +241,7 @@ model Comment {
   replyToId   String?
   replyTo     Comment?      @relation("Answers", fields: [replyToId], references: [id], onDelete: SetNull)
   answers     Comment[]     @relation("Answers")
+  reactions   Reaction[]
 
   @@index([clubId, bookId, createdAt])
   @@index([parentId])
@@ -259,4 +261,26 @@ model DiscussionVisit {
   book       Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@unique([userId, clubId, bookId])
+}
+
+// The five emoji members can react with: ❤️ 😂 😮 😢 🤔, always in this order
+enum ReactionEmoji {
+  HEART
+  LAUGH
+  WOW
+  SAD
+  THINK
+}
+
+// One person's emoji on a comment or reply. Each person can use each emoji once per comment
+model Reaction {
+  id        String        @id @default(cuid())
+  emoji     ReactionEmoji
+  createdAt DateTime      @default(now())
+  commentId String
+  comment   Comment       @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId, emoji])
 }

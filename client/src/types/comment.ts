@@ -7,6 +7,17 @@ export interface CommentPlace {
     total: number;
 }
 
+// The five emoji: ❤️ 😂 😮 😢 🤔
+export type ReactionEmoji = "HEART" | "LAUGH" | "WOW" | "SAD" | "THINK";
+
+// One emoji on a comment: how many, if you used it, and who (names, never emails)
+export interface Reaction {
+    emoji: ReactionEmoji;
+    count: number;
+    isYours: boolean;
+    names: string[];
+}
+
 // Never the email
 export interface CommentWriter {
     id: string;
@@ -27,6 +38,8 @@ export interface CommentReply {
     replyToId?: string | null;
     // Someone else wrote it after you last looked. Optional, because an older server doesn't send it
     isNew?: boolean;
+    // Only for open comments. Optional, because an older server doesn't send them
+    reactions?: Reaction[];
 }
 
 // A comment in a club's discussion of a book. A hidden one (a spoiler you haven't

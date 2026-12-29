@@ -32,12 +32,24 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     // Comments and replies that were new when you opened the page. They keep their "New" pill
     // until you leave, also after we mark them as seen and load the comments again
     const [newIds, setNewIds] = useState<Set<string>>(new Set());
+    // The newest time in the list the server sent. Only this is used to mark comments as seen,
+    // never the time of something you just posted, so comments from others that arrived in the
+    // meantime still count as new
+    const [loadedUpTo, setLoadedUpTo] = useState<string | null>(null);
 
+    // Loading again replaces the list but never empties it first, so the boxes you're typing
+    // in, open reply boxes and opened replies stay as they are
     const loadComments = useCallback(() => {
         return getComments(clubId, bookId)
             .then((data) => {
                 setComments(data);
                 setError("");
+                // latestAt also covers replies to hidden comments. ISO times sort like dates
+                const times = data.flatMap((c) => [
+                    c.latestAt ?? c.createdAt,
+                    ...(c.replies ?? []).map((r) => r.createdAt),
+                ]);
+                setLoadedUpTo(times.sort().at(-1) ?? null);
                 setNewIds((current) => {
                     const ids = new Set(current);
                     for (const comment of data) {
@@ -53,21 +65,24 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
             .catch((err: Error) => setError(err.message));
     }, [clubId, bookId]);
 
-    // Loading again doesn't empty the list, so the boxes you're typing in stay open
     useEffect(() => {
         loadComments();
     }, [loadComments, refreshKey]);
 
-    // After the comments are on the screen, tell the server you've seen them, up to the newest
-    // one we loaded. Not while the tab is in the background: then we wait until you come back
+    // Coming back to the tab loads the comments again, so you see what others wrote meanwhile
     useEffect(() => {
-        if (!comments || comments.length === 0) return;
+        function handleVisible() {
+            if (document.visibilityState === "visible") loadComments();
+        }
+        document.addEventListener("visibilitychange", handleVisible);
+        return () => document.removeEventListener("visibilitychange", handleVisible);
+    }, [loadComments]);
 
-        // latestAt also covers replies to hidden comments. ISO times sort like dates
-        const seenAt = comments
-            .flatMap((c) => [c.latestAt ?? c.createdAt, ...(c.replies ?? []).map((r) => r.createdAt)])
-            .sort()
-            .at(-1)!;
+    // After the server's list is on the screen, tell the server you've seen it, up to its newest
+    // comment. Not while the tab is in the background: then we wait until you come back
+    useEffect(() => {
+        if (!loadedUpTo) return;
+        const seenAt = loadedUpTo;
 
         function markSeen() {
             if (document.visibilityState !== "visible") return;
@@ -79,7 +94,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
         markSeen();
         document.addEventListener("visibilitychange", markSeen);
         return () => document.removeEventListener("visibilitychange", markSeen);
-    }, [comments, clubId, bookId]);
+    }, [loadedUpTo, clubId, bookId]);
 
     const notStarted = !yourCopy || yourCopy.shelf === "TO_READ";
 
@@ -103,6 +118,8 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     async function handlePost(text: string, place: CommentPlace | null) {
         const comment = await postComment(clubId, bookId, { text, place });
         setComments((current) => [comment, ...(current ?? [])]);
+        // Also load what others wrote in the meantime. They get the "New" pill
+        loadComments();
     }
 
     // Changes one comment, in the list and in the ones you revealed
@@ -112,7 +129,8 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
     }
 
     function renderComments() {
-        if (error) {
+        // A failed reload while comments are on the screen keeps them there, without an error
+        if (error && !comments) {
             return (
                 <div className="border-t border-border pt-5 text-center">
                     <p className="mb-4 text-sm">{error}</p>
@@ -147,6 +165,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey }: DiscussionPr
                             bookId={bookId}
                             notStarted={notStarted}
                             newIds={newIds}
+                            onReplyPosted={loadComments}
                             getStartPlace={getStartPlace}
                             onReveal={(full) => setRevealed((current) => ({ ...current, [comment.id]: full }))}
                             onUpdate={(change) => updateComment(comment.id, change)}

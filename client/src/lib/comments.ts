@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api";
-import type { BookComment, CommentPlace } from "@/types/comment";
+import type { BookComment, CommentPlace, Reaction, ReactionEmoji } from "@/types/comment";
 
 function commentsPath(clubId: string, bookId: string) {
     return `/clubs/${clubId}/books/${bookId}/comments`;
@@ -37,6 +37,20 @@ export function editComment(
 // You've looked at the discussion up to seenAt, the newest comment or reply you loaded
 export function markCommentsSeen(clubId: string, bookId: string, seenAt: string) {
     return apiRequest(`${commentsPath(clubId, bookId)}/seen`, "PUT", { seenAt });
+}
+
+// Adds or removes your own reaction. Gives back the comment's reactions as they are now
+export function setReaction(
+    clubId: string,
+    bookId: string,
+    commentId: string,
+    emoji: ReactionEmoji,
+    add: boolean
+) {
+    return apiRequest<{ reactions: Reaction[] }>(
+        `${commentsPath(clubId, bookId)}/${commentId}/reactions/${emoji}`,
+        add ? "PUT" : "DELETE"
+    );
 }
 
 export function deleteComment(clubId: string, bookId: string, commentId: string) {

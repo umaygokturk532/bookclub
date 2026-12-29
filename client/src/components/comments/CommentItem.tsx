@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { EyeOff } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
+import ReactionBar from "@/components/comments/ReactionBar";
 import UserAvatar from "@/components/UserAvatar";
 import CommentForm, { type StartPlace } from "@/components/comments/CommentForm";
 import { Button } from "@/components/ui/button";
@@ -88,6 +89,8 @@ interface CommentItemProps {
     notStarted: boolean;
     // Comments and replies that were new when you opened the page
     newIds: Set<string>;
+    // After you post a reply, so the discussion also loads what others wrote meanwhile
+    onReplyPosted: () => void;
     getStartPlace: (unit: ProgressUnit) => StartPlace;
     // After "Show it": the comment with its text, until you leave the page
     onReveal: (comment: BookComment) => void;
@@ -103,6 +106,7 @@ function CommentItem({
     bookId,
     notStarted,
     newIds,
+    onReplyPosted,
     getStartPlace,
     onReveal,
     onUpdate,
@@ -168,6 +172,7 @@ function CommentItem({
         onUpdate((c) => ({ ...c, replies: [...(c.replies ?? []), newReply], replyCount: c.replyCount + 1 }));
         setYourNewReplies((ids) => [...ids, reply.id]);
         setReplyingTo(null);
+        onReplyPosted();
     }
 
     async function handleEditReply(reply: CommentReply, text: string) {
@@ -252,7 +257,18 @@ function CommentItem({
                             </p>
                         )}
                         <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{reply.text}</p>
-                        <div className="mt-1 -ml-2 flex flex-wrap">
+                        <ReactionBar
+                            clubId={clubId}
+                            bookId={bookId}
+                            commentId={reply.id}
+                            reactions={reply.reactions}
+                            onSaved={(reactions) =>
+                                onUpdate((c) => ({
+                                    ...c,
+                                    replies: c.replies?.map((r) => (r.id === reply.id ? { ...r, reactions } : r)),
+                                }))
+                            }
+                        >
                             <button
                                 type="button"
                                 className={textButton}
@@ -282,7 +298,7 @@ function CommentItem({
                                     Delete
                                 </button>
                             )}
-                        </div>
+                        </ReactionBar>
                         {replyingTo === reply.id && renderReplyBox(reply.writer.name)}
                     </div>
                 </div>
@@ -360,7 +376,13 @@ function CommentItem({
                         <div role="group" aria-label="Show this comment?">
                             <p className="mb-2 text-sm font-medium">This can spoil the book for you.</p>
                             <div className="flex flex-wrap gap-2">
-                                <Button size="lg" variant="outline" autoFocus onClick={handleReveal}>
+                                <Button
+                                    size="lg"
+                                    variant="outline"
+                                    className="border-foreground/25 bg-card hover:bg-background dark:border-foreground/30 dark:bg-card dark:hover:bg-background"
+                                    autoFocus
+                                    onClick={handleReveal}
+                                >
                                     Show it
                                 </Button>
                                 <Button size="lg" variant="ghost" onClick={() => setAskSpoiler(false)}>
@@ -372,6 +394,9 @@ function CommentItem({
                         <Button
                             size="lg"
                             variant="outline"
+                            // A clear border and the card colour, so it looks like a button on the grey box,
+                            // also in dark mode
+                            className="border-foreground/25 bg-card hover:bg-background dark:border-foreground/30 dark:bg-card dark:hover:bg-background"
                             aria-label={`Show ${name}'s comment anyway`}
                             onClick={() => setAskSpoiler(true)}
                         >
@@ -389,7 +414,13 @@ function CommentItem({
             <>
                 <Meta item={comment} place={comment.place} isNew={newIds.has(comment.id)} />
                 <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{comment.text}</p>
-                <div className="mt-1 -ml-2 flex flex-wrap">
+                <ReactionBar
+                    clubId={clubId}
+                    bookId={bookId}
+                    commentId={comment.id}
+                    reactions={comment.reactions}
+                    onSaved={(reactions) => onUpdate((c) => ({ ...c, reactions }))}
+                >
                     <button
                         type="button"
                         className={textButton}
@@ -419,7 +450,7 @@ function CommentItem({
                             Delete
                         </button>
                     )}
-                </div>
+                </ReactionBar>
                 {renderReplies()}
             </>
         );
