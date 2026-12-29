@@ -1,4 +1,4 @@
-import type { Progress, Reader } from "@/types/book";
+import type { MyBook, Progress, ProgressUnit, Reader } from "@/types/book";
 
 // Turns a Progress into numbers and a text like "Page 120 of 351", "Chapter 12 of 24" or "43%".
 // Leave out unit to use the one the person saved. Give a unit to read the numbers saved for it
@@ -37,4 +37,15 @@ export function getEmptyProgress(pageCount: number | null): Progress {
         totalChapters: null,
         currentPercent: 0,
     };
+}
+
+// Where your own copy is, in one unit, to fill in a comment's place or a meeting's "read up to".
+// A finished book is at the end, whatever was saved before. Without having started, only the
+// total is known. yourCopy is null if the book isn't on your shelves
+export function getStartPlace(yourCopy: MyBook | null, pageCount: number | null, unit: ProgressUnit) {
+    const progress = yourCopy?.progress ?? getEmptyProgress(pageCount);
+    const { current, total } = describeProgress(progress, unit);
+    if (yourCopy?.shelf === "FINISHED") return { number: total, total };
+    if (yourCopy?.shelf === "READING") return { number: current, total };
+    return { number: null, total };
 }

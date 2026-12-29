@@ -42,6 +42,8 @@ export interface ClubDetails {
     description: string | null;
     inviteCode: string;
     members: (ClubMember & { role: ClubRole })[];
+    // The soonest coming meeting, with its book. Optional, because an older server doesn't send it
+    nextMeeting?: { startsAt: string; bookId: string; title: string } | null;
 }
 
 // What you see when you open an invite link

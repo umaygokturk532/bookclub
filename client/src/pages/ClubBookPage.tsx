@@ -6,8 +6,11 @@ import FinishedModal from "@/components/books/FinishedModal";
 import { MemberProgressList } from "@/components/clubs/MemberProgress";
 import Discussion from "@/components/comments/Discussion";
 import ProgressTimeline from "@/components/comments/ProgressTimeline";
+import NextMeeting from "@/components/meetings/NextMeeting";
 import { getClubBook } from "@/lib/books";
+import { getStartPlace } from "@/lib/progress";
 import { useDiscussion } from "@/lib/use-discussion";
+import { useMeetings } from "@/lib/use-meetings";
 import type { ClubBookDetails, MyBook, Progress } from "@/types/book";
 
 // What we loaded, and for which club and book. When the address changes,
@@ -39,6 +42,8 @@ function ClubBookPage() {
     const [refreshKey, setRefreshKey] = useState(0);
     // The comments, loaded once and shared by the discussion and the timeline on the bar
     const discussion = useDiscussion(id!, bookId!, refreshKey);
+    // The coming meetings. They load again after you save progress, for "52 pages to go"
+    const meetings = useMeetings(id!, bookId!, refreshKey);
 
     // Only what belongs to the club and book in the address
     const current = loaded?.key === key ? loaded : null;
@@ -165,6 +170,17 @@ function ClubBookPage() {
                         onProgress={handleProgress}
                         onChange={reload}
                         renderBar={getTimeline()}
+                        // Nothing when the meetings couldn't be loaded, so the page still works
+                        aside={
+                            meetings.meetings ? (
+                                <NextMeeting
+                                    clubId={id!}
+                                    bookId={book.id}
+                                    state={meetings}
+                                    getStartPlace={(unit) => getStartPlace(yourCopy, book.pageCount, unit)}
+                                />
+                            ) : undefined
+                        }
                     />
                     {/* Wide screens: Discussion on the left (2 of 3 columns), Members' progress on
                         the right. Phones: Members' progress first, so it comes first in the code too,

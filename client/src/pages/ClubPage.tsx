@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Calendar } from "lucide-react";
 import ClubActions from "@/components/clubs/ClubActions";
 import ClubMembers from "@/components/clubs/ClubMembers";
 import WhatsNew from "@/components/clubs/WhatsNew";
 import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
+import { formatMeetingTime } from "@/lib/meetings";
 import { useActivity } from "@/lib/use-activity";
 import type { ClubDetails } from "@/types/club";
 
@@ -54,6 +55,19 @@ function ClubPage() {
                             <h1 className="font-serif text-4xl font-bold break-words">
                                 {club.name}
                             </h1>
+                            {/* One small line, linking to that book's page. Nothing without a meeting */}
+                            {club.nextMeeting && (
+                                <Link
+                                    to={`/clubs/${club.id}/books/${club.nextMeeting.bookId}`}
+                                    className="mt-2 inline-flex items-start gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                                >
+                                    <Calendar className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                    <span>
+                                        Next meeting: {formatMeetingTime(club.nextMeeting.startsAt)} ·{" "}
+                                        <span className="font-medium">{club.nextMeeting.title}</span>
+                                    </span>
+                                </Link>
+                            )}
                             {club.description && (
                                 <p className="mt-3 max-w-2xl whitespace-pre-line text-muted-foreground">
                                     {club.description}

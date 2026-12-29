@@ -1,5 +1,7 @@
 /* The show on the progress bar. Times match lib/timeline-show.ts: a pop takes 0.6s and the
-   bubble bursts after 0.25s. --delay is set on each element, so pops come one after the other */
+   bubble bursts after 0.25s. --delay is when the swelling starts, so pops come one after the
+   other. The ring and drops use "forwards", not "both": "both" would show their first frame
+   during the delay, so they'd be visible inside the bubble before it pops */
 
 /* 1. The bubble swells to about 1.35 times its size with a small wobble, then it's gone at once */
 @keyframes timeline-swell {
@@ -40,7 +42,7 @@
 
 .timeline-ring {
     opacity: 0;
-    animation: timeline-ring 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) both;
+    animation: timeline-ring 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) forwards;
 }
 
 /* 3. The drops fly out, fall a little and fade */
@@ -61,7 +63,18 @@
 
 .timeline-drop {
     opacity: 0;
-    animation: timeline-drop 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) both;
+    animation: timeline-drop 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) forwards;
+}
+
+/* The bubble's stem stays until the bubble bursts, then it's gone at once */
+@keyframes timeline-stem-out {
+    to {
+        opacity: 0;
+    }
+}
+
+.timeline-stem {
+    animation: timeline-stem-out 0.01s linear calc(var(--delay, 0ms) + 0.25s) forwards;
 }
 
 /* 4. The line drops from the bubble's place onto the bar and lands with one small bounce */
@@ -129,6 +142,10 @@
     .timeline-ring,
     .timeline-drop {
         display: none;
+    }
+
+    .timeline-stem {
+        animation: timeline-fade-out 0.3s var(--delay, 0ms) forwards;
     }
 
     .timeline-line-drop,

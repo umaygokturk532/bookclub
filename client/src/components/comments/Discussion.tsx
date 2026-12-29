@@ -5,7 +5,7 @@ import CommentItem from "@/components/comments/CommentItem";
 import UnitSelect from "@/components/books/UnitSelect";
 import { Button } from "@/components/ui/button";
 import { postComment } from "@/lib/comments";
-import { describeProgress, getEmptyProgress } from "@/lib/progress";
+import { describeProgress, getStartPlace as getStartPlaceFor } from "@/lib/progress";
 import {
     commentOrders,
     getSavedCommentOrder,
@@ -75,11 +75,7 @@ function Discussion({ clubId, bookId, book, yourCopy, discussion, knownChapters 
     // The numbers to fill in when you pick a unit, from your own copy.
     // A finished book is at the end, whatever was saved before
     function getStartPlace(unit: ProgressUnit): StartPlace {
-        const progress = yourCopy?.progress ?? getEmptyProgress(book.pageCount);
-        const { current, total } = describeProgress(progress, unit);
-        if (yourCopy?.shelf === "FINISHED") return { number: total, total };
-        if (yourCopy?.shelf === "READING") return { number: current, total };
-        return { number: null, total };
+        return getStartPlaceFor(yourCopy, book.pageCount, unit);
     }
 
     // Reading: start on the unit you saved. Finished: on % (100). Otherwise "No spoilers"

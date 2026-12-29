@@ -3,6 +3,7 @@ import { Router } from "express";
 import { auth } from "../lib/auth.js";
 import { cleanInviteCode, createInviteCode } from "../lib/invite-code.js";
 import { addToMemberShelves, getReaders, updateClubShelves } from "../lib/member-shelves.js";
+import { getNextMeetings } from "../lib/meetings.js";
 import { getActivity } from "../lib/new-comments.js";
 import { prisma } from "../lib/prisma.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -93,6 +94,9 @@ clubsRouter.get("/", async (req, res) => {
         },
     });
 
+    // The next meeting of every club, with two queries for all of them
+    const nextMeetingOf = await getNextMeetings(clubs.map((club) => club.id));
+
     res.json(
         await Promise.all(
             clubs.map(async (club) => {
@@ -118,6 +122,8 @@ clubsRouter.get("/", async (req, res) => {
                     description: club.description,
                     members,
                     currentBooks: books.map((book) => ({ ...book, readers: readersOf(book.id) })),
+                    // Only the date for the club card, or null
+                    nextMeeting: nextMeetingOf(club.id)?.startsAt ?? null,
                     lastComment: lastComment
                         ? { text: lastComment.text, memberName: lastComment.user.name }
                         : null,
@@ -230,6 +236,8 @@ clubsRouter.get("/:id", async (req, res) => {
         description: club.description,
         inviteCode: club.inviteCode,
         members: club.memberships.map(({ role, user }) => ({ ...user, role })),
+        // The soonest coming meeting, with its time and book, or null
+        nextMeeting: (await getNextMeetings([club.id]))(club.id),
     });
 });
 

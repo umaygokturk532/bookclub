@@ -211,7 +211,11 @@ function ProgressTimeline({
 
         // The bubbles you passed, exactly where they were on the screen
         const passed = before.bubbles.filter((b) => b.comments.some((c) => after.reachedIds.has(c.id)));
-        const popTimes = getPopTimes(fromFill, toFill, passed.map((b) => b.percent));
+        // getPopTimes says when the filled part reaches each bubble. That's when it bursts, so it
+        // starts to swell 0.25 seconds earlier, if there's time for it
+        const popTimes = getPopTimes(fromFill, toFill, passed.map((b) => b.percent)).map((reachedAt) =>
+            Math.max(0, reachedAt - BURST_AT_MS)
+        );
         const pops = passed.map((mark, i) => ({ mark, at: popTimes[i] }));
 
         const dropAt = new Map<string, number>();

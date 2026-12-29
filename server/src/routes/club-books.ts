@@ -12,6 +12,7 @@ import { getKnownChapters } from "../lib/places.js";
 import { prisma } from "../lib/prisma.js";
 import { getSuggestedChapters, isShelf, readNewBook, toShelfBook } from "../lib/shelf-books.js";
 import { commentsRouter } from "./comments.js";
+import { meetingsRouter } from "./meetings.js";
 
 // clubs.ts uses this router after requireAuth, so everyone here is logged in
 export const clubBooksRouter = Router();
@@ -43,6 +44,8 @@ clubBooksRouter.use("/:id/books", async (req, res, next) => {
 
 // Comments are under /:id/books/:bookId/comments, so the member check above protects them too
 clubBooksRouter.use(commentsRouter);
+// Meetings too: /:id/books/:bookId/meetings
+clubBooksRouter.use(meetingsRouter);
 
 // Adds the members who have each book on their own shelves, and how far they are.
 // The list and the book's page both use this, so they send the same fields.

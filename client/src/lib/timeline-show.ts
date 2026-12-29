@@ -30,7 +30,7 @@ function timeToReach(share: number) {
     return high;
 }
 
-// When each bubble pops, in milliseconds after the show starts. from and to are the filled
+// When the filled part reaches each bubble (the moment it bursts), in milliseconds after the show starts. from and to are the filled
 // percents, positions are the bubbles' percents. Pops come one after the other, at least
 // 0.12 seconds apart, and the last one ends before about 3 seconds
 export function getPopTimes(from: number, to: number, positions: number[]) {

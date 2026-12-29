@@ -15,3 +15,5 @@ Highlight Club is a book club web app. `client/` is React 19 + Vite + Tailwind v
 - Before finishing, run `npm run typecheck` in `server/`, and `npm run build` and `npx eslint src` in `client/`. The old eslint error in `components/ui/button.tsx` is known.
 
 The design of the book pages is in docs/book-pages.md. Follow it for every step.
+
+After each big step, update README.md: only change what's out of date in the Work in progress line, Done and Coming next. Keep the owner's words and don't add sections.

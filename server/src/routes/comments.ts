@@ -3,8 +3,10 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { getSeenSince } from "../lib/new-comments.js";
 import { getReactions, isReactionEmoji, type Reactions } from "../lib/reactions.js";
-import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "../lib/shelf-books.js";
 import {
+    getReaderContext,
+    readPlace,
+    type Place,
     describeForReader,
     getKnownChapters,
     getSortPercent,
@@ -51,16 +53,6 @@ function toPlace(comment: Reply) {
         total: comment.placeTotal,
         percent: comment.placePercent,
     };
-}
-
-// Your own copy of the book and the known chapters, for showing places in your own unit
-async function getReaderContext(userId: string, bookId: string) {
-    const copy = await prisma.userBook.findUnique({
-        where: { userId_bookId: { userId, bookId } },
-        include: { book: { select: { pageCount: true } } },
-    });
-    const knownOf = await getKnownChapters(bookId);
-    return { copy, knownOf };
 }
 
 type ReaderContext = Awaited<ReturnType<typeof getReaderContext>>;
@@ -128,12 +120,7 @@ function toHiddenComment(comment: CommentWithReplies, yourId: string, isOwner: b
     };
 }
 
-type Place = {
-    unit: "PAGES" | "CHAPTERS" | "PERCENT";
-    number: number;
-    total: number;
-    percent: number | null;
-} | null;
+
 
 // Checks the text. Gives back an error, or the trimmed text
 function readText(text: unknown) {
@@ -142,39 +129,6 @@ function readText(text: unknown) {
         return { error: `A comment can be up to ${MAX_TEXT_LENGTH.toLocaleString("en")} characters.` };
     }
     return { text: text.trim() };
-}
-
-// Checks the place. null or nothing means "no spoilers". Gives back an error, or the place
-function readPlace(place: any): { error: string } | { place: Place } {
-    if (place == null) return { place: null };
-
-    const { unit, number } = place;
-    if (!isProgressUnit(unit)) return { error: "Pick page, chapter or percent." };
-
-    // A percent is always out of 100
-    const total = unit === "PERCENT" ? 100 : place.total;
-    const word = unit === "PAGES" ? "page" : unit === "CHAPTERS" ? "chapter" : "percent";
-
-    if (unit !== "PERCENT") {
-        const max = unit === "PAGES" ? MAX_PAGES : MAX_CHAPTERS;
-        if (!Number.isInteger(total) || total < 1 || total > max) {
-            return { error: `Type how many ${word}s your book has.` };
-        }
-    }
-    if (!Number.isInteger(number) || number < 0 || number > total) {
-        return { error: `Type a ${word} from 0 to ${total}.` };
-    }
-
-    // Only for chapters: how far into the book the chapter is. Empty is fine
-    let percent: number | null = null;
-    if (unit === "CHAPTERS" && place.percent != null && place.percent !== "") {
-        percent = place.percent;
-        if (!Number.isInteger(percent) || percent! < 0 || percent! > 100) {
-            return { error: "Type a percent from 0 to 100, or leave it empty." };
-        }
-    }
-
-    return { place: { unit, number, total, percent } };
 }
 
 // Finds a comment, but only if it belongs to this club and this book

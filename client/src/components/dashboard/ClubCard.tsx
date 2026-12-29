@@ -2,17 +2,11 @@ import { Link } from "react-router";
 import { Heart, MessageCircle } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
+import { formatMeetingTime } from "@/lib/meetings";
 import type { ClubSummary, CurrentBook } from "@/types/club";
 
 const MAX_AVATARS = 3;
 
-function formatMeeting(date: string) {
-    return new Date(date).toLocaleDateString("en", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-    });
-}
 
 // Who finished the book. Gives back null if nobody has, or everyone has
 function getFinishers(book?: CurrentBook) {
@@ -152,7 +146,8 @@ function ClubCard({ club, newComments = 0, newReactions = 0 }: ClubCardProps) {
                     )}
                 </div>
                 <p className="text-xs font-semibold whitespace-nowrap">
-                    {nextMeeting ? formatMeeting(nextMeeting) : "No meeting yet"}
+                    {/* Only the day, in your own time zone: "Today", "Tomorrow" or "Sun, 10 Jan" */}
+                    {nextMeeting ? formatMeetingTime(nextMeeting, false) : "No meeting yet"}
                 </p>
             </div>
         </Link>

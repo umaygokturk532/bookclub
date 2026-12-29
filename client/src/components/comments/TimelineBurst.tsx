@@ -10,7 +10,7 @@ interface TimelineBurstProps {
     // How many comments the bubble had. A group gets a few more drops
     count: number;
     isNew: boolean;
-    // Milliseconds from now until it starts, so pops come one after the other
+    // Milliseconds from now until it starts to swell. It bursts 0.25 seconds later
     delay: number;
 }
 
@@ -34,6 +34,11 @@ function TimelineBurst({ x, count, isNew, delay }: TimelineBurstProps) {
             >
                 {count === 1 ? <MessageCircle className="h-3.5 w-3.5" /> : count > 9 ? "9+" : count}
             </span>
+
+            {/* The tiny stem under the bubble, until it bursts */}
+            <span
+                className={`timeline-stem absolute top-[26px] h-3 w-0.5 ${isNew ? "bg-primary" : "bg-border"}`}
+            />
 
             {/* The thin ring that grows and fades */}
             <span className="timeline-ring absolute h-[26px] w-[26px] rounded-full border-2 border-primary" />

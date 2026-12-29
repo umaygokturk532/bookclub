@@ -18,6 +18,8 @@ interface ClubResponse {
     currentBooks: CurrentBook[];
     // The newest comment without a place. Optional, because an older server doesn't send it
     lastComment?: { text: string; memberName: string } | null;
+    // The date of the soonest coming meeting. Optional, because an older server doesn't send it
+    nextMeeting?: string | null;
 }
 
 export interface CreatedClub {
@@ -46,8 +48,7 @@ export async function getClubs(): Promise<ClubSummary[]> {
         line: club.lastComment
             ? { type: "comment" as const, text: club.lastComment.text, memberName: club.lastComment.memberName }
             : null,
-        // The server doesn't have this yet. We'll remove it when we build meetings
-        nextMeeting: null,
+        nextMeeting: club.nextMeeting ?? null,
     }));
 }
 

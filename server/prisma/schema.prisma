@@ -22,6 +22,7 @@ model Book {
   progress   ProgressUpdate[]
   comments   Comment[]
   visits     DiscussionVisit[]
+  meetings   Meeting[]
 }
 
 enum Shelf {
@@ -89,6 +90,9 @@ model User {
   comments      Comment[]
   visits        DiscussionVisit[]
   reactions     Reaction[]
+  // Meetings this person made. They stay if the account is deleted
+  meetingsMade  Meeting[]
+  answers       MeetingAnswer[]
 
   @@unique([email])
   @@map("user")
@@ -158,6 +162,7 @@ model Club {
   books       ClubBook[]
   comments    Comment[]
   visits      DiscussionVisit[]
+  meetings    Meeting[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -286,4 +291,46 @@ model Reaction {
   user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([commentId, userId, emoji])
+}
+
+// A meeting about one book in one club. It belongs to the club and the book, not to ClubBook,
+// like comments. It's over 3 hours after it starts: then it's not shown, but stays here
+model Meeting {
+  id           String          @id @default(cuid())
+  startsAt     DateTime
+  // A place or a video call link, up to 200 characters
+  location     String?
+  // "Read up to": the same kind of place in the book as a comment's
+  placeUnit    ProgressUnit?
+  placeNumber  Int?
+  placeTotal   Int?
+  placePercent Int?
+  createdAt    DateTime        @default(now())
+  clubId       String
+  club         Club            @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId       String
+  book         Book            @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  // Empty if that person deleted their account. The meeting stays
+  createdById  String?
+  createdBy    User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  answers      MeetingAnswer[]
+
+  @@index([clubId, bookId, startsAt])
+}
+
+enum MeetingAnswerType {
+  GOING
+  CANT
+}
+
+// One member's answer to a meeting: Going or Can't
+model MeetingAnswer {
+  id        String            @id @default(cuid())
+  answer    MeetingAnswerType
+  meetingId String
+  meeting   Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingId, userId])
 }

@@ -1,5 +1,6 @@
 import type { ProgressUnit, UserBook } from "../generated/prisma/client.js";
 import { prisma } from "./prisma.js";
+import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "./shelf-books.js";
 
 // ALL CONVERTING BETWEEN PAGES, CHAPTERS AND PERCENT IS HERE.
 // Showing a place, sorting and the spoiler rule all use these functions, so they always agree.
@@ -47,6 +48,16 @@ export async function getKnownChapters(bookId: string) {
         // More than one answer for a chapter: the middle one
         return new Map([...answers].map(([chapter, percents]) => [chapter, median(percents)]));
     };
+}
+
+// Your own copy of the book and the known chapters, for showing places in your own unit
+export async function getReaderContext(userId: string, bookId: string) {
+    const copy = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId, bookId } },
+        include: { book: { select: { pageCount: true } } },
+    });
+    const knownOf = await getKnownChapters(bookId);
+    return { copy, knownOf };
 }
 
 // The page count of the reader's own copy, or the book's, or null
@@ -157,4 +168,83 @@ export function describeForReader(
     if (percent === null) return asWritten;
     const chapter = percentToChapter(percent, readerKnown);
     return chapter === null ? asWritten : converted(`About chapter ${chapter}`);
+}
+
+// How far the reader still has to go to reach a place, in their own unit. For a meeting's
+// "read up to": { reached: true }, or { left: 52, unit: "PAGES" }, or null if we can't tell.
+// It uses the same converting as everything else, so it agrees with what the page shows
+export function getDistanceForReader(
+    place: CommentPlace,
+    copy: ReaderCopy | null,
+    commentKnown: ChapterMap,
+    readerKnown: ChapterMap
+): { reached: true } | { reached: false; left: number; unit: ProgressUnit } | null {
+    if (!copy || copy.shelf === "TO_READ") return null;
+    if (copy.shelf === "FINISHED") return { reached: true };
+
+    const percent = getCommentPercent(place, commentKnown);
+    const readerPercent = getReaderPercent(copy, readerKnown);
+    if (percent !== null && readerPercent !== null && readerPercent >= percent) return { reached: true };
+
+    // The place in the reader's own unit, then the difference
+    let left: number | null = null;
+    if (copy.progressUnit === "PAGES") {
+        const pages = getReaderPages(copy);
+        if (place.unit === "PAGES" && place.total === pages) left = place.number - copy.currentPage;
+        else if (pages && percent !== null) left = Math.round((percent * pages) / 100) - copy.currentPage;
+    } else if (copy.progressUnit === "PERCENT") {
+        if (percent !== null) left = Math.ceil(percent - copy.currentPercent);
+    } else if (place.unit === "CHAPTERS" && place.total === copy.totalChapters) {
+        left = place.number - copy.currentChapter;
+        if (left <= 0) return { reached: true };
+    } else if (percent !== null) {
+        const chapter = percentToChapter(percent, readerKnown);
+        if (chapter !== null) left = chapter - copy.currentChapter;
+    }
+
+    // Rounding can make it 0 or less while it's not quite reached: then we don't say
+    if (left === null || left <= 0) return null;
+    return { reached: false, left, unit: copy.progressUnit };
+}
+
+// A place someone typed, after it was checked. null means no place
+export type Place = {
+    unit: "PAGES" | "CHAPTERS" | "PERCENT";
+    number: number;
+    total: number;
+    percent: number | null;
+} | null;
+
+// Checks a place someone typed: a comment's place, or a meeting's "read up to".
+// null or nothing means no place. Gives back an error, or the place
+export function readPlace(place: any): { error: string } | { place: Place } {
+    if (place == null) return { place: null };
+
+    const { unit, number } = place;
+    if (!isProgressUnit(unit)) return { error: "Pick page, chapter or percent." };
+
+    // A percent is always out of 100
+    const total = unit === "PERCENT" ? 100 : place.total;
+    const word = unit === "PAGES" ? "page" : unit === "CHAPTERS" ? "chapter" : "percent";
+
+    if (unit !== "PERCENT") {
+        const max = unit === "PAGES" ? MAX_PAGES : MAX_CHAPTERS;
+        if (!Number.isInteger(total) || total < 1 || total > max) {
+            return { error: `Type how many ${word}s your book has.` };
+        }
+    }
+    if (!Number.isInteger(number) || number < 0 || number > total) {
+        return { error: `Type a ${word} from 0 to ${total}.` };
+    }
+
+    // Only for chapters: how far into the book the chapter is. Empty is fine
+    let percent: number | null = null;
+    if (unit === "CHAPTERS" && place.percent != null && place.percent !== "") {
+        percent = place.percent;
+        if (!Number.isInteger(percent) || percent! < 0 || percent! > 100) {
+            return { error: "Type a percent from 0 to 100, or leave it empty." };
+        }
+    }
+
+    return { place: { unit, number, total, percent } };
 }
