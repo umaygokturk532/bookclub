@@ -103,12 +103,23 @@ clubsRouter.get("/", async (req, res) => {
                     req.user!.id
                 );
 
+                // For the club card: the newest comment that isn't a reply and has no place,
+                // so the card can never spoil a book
+                const lastComment = await prisma.comment.findFirst({
+                    where: { clubId: club.id, parentId: null, placeUnit: null },
+                    orderBy: { createdAt: "desc" },
+                    select: { text: true, user: { select: { name: true } } },
+                });
+
                 return {
                     id: club.id,
                     name: club.name,
                     description: club.description,
                     members,
                     currentBooks: books.map((book) => ({ ...book, readers: readersOf(book.id) })),
+                    lastComment: lastComment
+                        ? { text: lastComment.text, memberName: lastComment.user.name }
+                        : null,
                 };
             })
         )

@@ -1,0 +1,63 @@
+import { apiRequest } from "@/lib/api";
+import type { BookComment, CommentPlace } from "@/types/comment";
+
+function commentsPath(clubId: string, bookId: string) {
+    return `/clubs/${clubId}/books/${bookId}/comments`;
+}
+
+// Newest first. Comments you haven't reached come without their text
+export function getComments(clubId: string, bookId: string) {
+    return apiRequest<BookComment[]>(commentsPath(clubId, bookId));
+}
+
+// One comment with its text, for "Show anyway"
+export function getComment(clubId: string, bookId: string, commentId: string) {
+    return apiRequest<BookComment>(`${commentsPath(clubId, bookId)}/${commentId}`);
+}
+
+// A comment with a place (or null for no spoilers), or a reply with parentId
+export function postComment(
+    clubId: string,
+    bookId: string,
+    comment: { text: string; place?: CommentPlace | null; parentId?: string }
+) {
+    return apiRequest<BookComment>(commentsPath(clubId, bookId), "POST", comment);
+}
+
+export function editComment(
+    clubId: string,
+    bookId: string,
+    commentId: string,
+    changes: { text: string; place?: CommentPlace | null }
+) {
+    return apiRequest<BookComment>(`${commentsPath(clubId, bookId)}/${commentId}`, "PATCH", changes);
+}
+
+export function deleteComment(clubId: string, bookId: string, commentId: string) {
+    return apiRequest(`${commentsPath(clubId, bookId)}/${commentId}`, "DELETE");
+}
+
+// "page 144", "chapter 14", "45%", or "the end" for the last page, chapter or 100%
+export function describePlace(place: CommentPlace) {
+    if (place.number >= place.total) return "the end";
+    if (place.unit === "PERCENT") return `${place.number}%`;
+    return `${place.unit === "PAGES" ? "page" : "chapter"} ${place.number}`;
+}
+
+const timeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+// "just now", "5 minutes ago", "2 hours ago", "yesterday", "3 days ago", then a date like "3 Dec"
+export function formatTimeAgo(date: string) {
+    const seconds = (Date.now() - new Date(date).getTime()) / 1000;
+    if (seconds < 60) return "just now";
+    if (seconds < 3600) return timeFormat.format(-Math.floor(seconds / 60), "minute");
+    if (seconds < 86400) return timeFormat.format(-Math.floor(seconds / 3600), "hour");
+    if (seconds < 7 * 86400) return timeFormat.format(-Math.floor(seconds / 86400), "day");
+
+    const sameYear = new Date(date).getFullYear() === new Date().getFullYear();
+    return new Date(date).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: sameYear ? undefined : "numeric",
+    });
+}

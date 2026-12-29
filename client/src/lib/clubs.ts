@@ -15,6 +15,8 @@ interface ClubResponse {
     description: string | null;
     members: ClubMember[];
     currentBooks: CurrentBook[];
+    // The newest comment without a place. Optional, because an older server doesn't send it
+    lastComment?: { text: string; memberName: string } | null;
 }
 
 export interface CreatedClub {
@@ -39,8 +41,11 @@ export async function getClubs(): Promise<ClubSummary[]> {
     return clubs.map((club) => ({
         ...club,
         yourPlace: getYourPlace(club.currentBooks.at(0)),
-        // The server doesn't have these yet. We'll remove each line when we build its feature
-        line: null,
+        // Only comments without a place, so the card never spoils a book
+        line: club.lastComment
+            ? { type: "comment" as const, text: club.lastComment.text, memberName: club.lastComment.memberName }
+            : null,
+        // The server doesn't have this yet. We'll remove it when we build meetings
         nextMeeting: null,
     }));
 }

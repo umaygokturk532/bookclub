@@ -20,6 +20,7 @@ model Book {
   shelves    UserBook[]
   clubs      ClubBook[]
   progress   ProgressUpdate[]
+  comments   Comment[]
 }
 
 enum Shelf {
@@ -84,6 +85,7 @@ model User {
   books         UserBook[]
   progress      ProgressUpdate[]
   goals         ReadingGoal[]
+  comments      Comment[]
 
   @@unique([email])
   @@map("user")
@@ -151,6 +153,7 @@ model Club {
   updatedAt   DateTime     @updatedAt
   memberships Membership[]
   books       ClubBook[]
+  comments    Comment[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -205,4 +208,31 @@ model ReadingGoal {
 
   // One goal for each unit and period, for example one "pages each week" goal
   @@unique([userId, unit, period])
+}
+
+// A comment or a reply in a club's discussion of a book. It belongs to the club and the book,
+// not to ClubBook, so the discussion is still there if the club removes the book and adds it again
+model Comment {
+  id          String        @id @default(cuid())
+  text        String
+  createdAt   DateTime      @default(now())
+  editedAt    DateTime?
+  // Where in the book it's about, for the spoiler rule. Empty means no spoilers.
+  // Replies have no place of their own: they follow their parent
+  placeUnit   ProgressUnit?
+  placeNumber Int?
+  placeTotal  Int?
+  clubId      String
+  club        Club          @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId      String
+  book        Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Only for replies: the comment it answers. Deleting that comment deletes its replies
+  parentId    String?
+  parent      Comment?      @relation("Replies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[]     @relation("Replies")
+
+  @@index([clubId, bookId, createdAt])
+  @@index([parentId])
 }

@@ -52,6 +52,8 @@
 ## Rules for the later parts
 - Discussion: comments and replies. A comment can say which chapter or page it's about.
 - Spoilers: a comment about a part I haven't reached is hidden: "Sam wrote about chapter 14. It opens when you get there." There is a "Show anyway" button with a short spoiler warning.
+- The spoiler rule (server, lib/spoilers.ts). A comment without a place is open for everyone. My own comments are always open to me. If my copy is on Finished, everything is open. If it's on To be read, or not on my shelves, every comment with a place is hidden. On Reading now: chapter is compared with chapter if I also save chapters; otherwise we compare how far each one is in the book (number / total, in the unit I saved), never page numbers directly, and nothing is rounded. If we can't work it out, for example because a total is missing, it stays hidden. The server leaves out the text and replies of a hidden comment and only sends isHidden, the writer, the place, the date and the number of replies.
+- The club card's "Last comment" only uses comments without a place that aren't replies, so it can never spoil a book.
 - Reactions on comments and highlights: small pills with an emoji and a count. The emoji are ❤️ 😂 😮 😢 🤔. Click to add mine, click again to remove it. Mine has a primary border.
 - Meetings belong to one book in one club. Any member can add one: date, time, and "read up to". Members answer Going or Can't.
 - Notes and highlights are private until I share them with a club.

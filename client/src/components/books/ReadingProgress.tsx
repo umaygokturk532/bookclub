@@ -1,23 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { ChevronDown } from "lucide-react";
+import UnitSelect from "@/components/books/UnitSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
 import type { MyBook, ProgressUnit } from "@/types/book";
 
 // The words in the dropdown, and what the server calls them
-const unitNames: { unit: ProgressUnit; name: string }[] = [
-    { unit: "PAGES", name: "Page" },
-    { unit: "CHAPTERS", name: "Chapter" },
-    { unit: "PERCENT", name: "%" },
+const unitNames: { value: ProgressUnit; name: string }[] = [
+    { value: "PAGES", name: "Page" },
+    { value: "CHAPTERS", name: "Chapter" },
+    { value: "PERCENT", name: "%" },
 ];
-
-// The same height, text size, corners and focus ring as the inputs, but no border until you
-// focus it, so it reads like a word in the sentence. 16px text on phones (text-base),
-// so iPhones don't zoom in. field-sizing-content makes it only as wide as the word,
-// in browsers that know it. scheme-dark makes the open list dark in dark mode
-const selectClass =
-    "h-9 cursor-pointer appearance-none rounded-lg border border-transparent bg-transparent py-1 pr-5 pl-1.5 text-base font-medium outline-none field-sizing-content scheme-light hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:scheme-dark";
 
 // Narrower on phones with less padding, so a 4-digit page number still fits on one line
 const numberClass = "h-9 w-14 px-1.5 text-center sm:w-16 sm:px-2.5";
@@ -136,26 +129,12 @@ function ReadingProgress({ book, onSave, onFinish, inCard = false }: ReadingProg
         <form onSubmit={handleSubmit} className={boxClass}>
             {/* One line: [Page v] [144] of [320] [Save]. Smaller gaps on phones, so it fits */}
             <div className="flex items-center justify-center gap-1 text-sm sm:gap-2">
-                <div className="relative shrink-0">
-                    <select
-                        aria-label="Track by"
-                        value={unit}
-                        onChange={(e) => handleUnitChange(e.target.value as ProgressUnit)}
-                        className={selectClass}
-                    >
-                        {unitNames.map(({ unit: option, name }) => (
-                            // The theme colours keep the open list easy to read in dark mode
-                            <option key={option} value={option} className="bg-card text-card-foreground">
-                                {name}
-                            </option>
-                        ))}
-                    </select>
-                    {/* Our own small arrow, close to the word. Clicks go through it to the select */}
-                    <ChevronDown
-                        className="pointer-events-none absolute top-1/2 right-1 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                </div>
+                <UnitSelect
+                    label="Track by"
+                    value={unit}
+                    options={unitNames}
+                    onChange={handleUnitChange}
+                />
                 <Input
                     value={current}
                     onChange={(e) => setCurrent(e.target.value)}

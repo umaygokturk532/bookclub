@@ -6,14 +6,13 @@ import {
     getSuggestedChapters,
     isProgressUnit,
     isShelf,
+    MAX_CHAPTERS,
+    MAX_PAGES,
     readNewBook,
     toProgress,
     toShelfBook,
 } from "../lib/shelf-books.js";
 import { requireAuth } from "../middleware/requireAuth.js";
-
-const MAX_PAGES = 20000;
-const MAX_CHAPTERS = 2000;
 
 export const shelfRouter = Router();
 

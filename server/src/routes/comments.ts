@@ -1,0 +1,272 @@
+import { Router } from "express";
+import type { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../lib/prisma.js";
+import { isProgressUnit, MAX_CHAPTERS, MAX_PAGES } from "../lib/shelf-books.js";
+import { canSeeComment } from "../lib/spoilers.js";
+
+const MAX_TEXT_LENGTH = 2000;
+
+// club-books.ts uses this router after its member check, so everyone here is in the club
+export const commentsRouter = Router();
+
+// Never send emails to other members
+const writer = { select: { id: true, name: true, image: true } } as const;
+
+// A comment with its writer and its replies (oldest first)
+const withReplies = {
+    user: writer,
+    replies: { orderBy: { createdAt: "asc" }, include: { user: writer } },
+} satisfies Prisma.CommentInclude;
+
+type CommentWithReplies = Prisma.CommentGetPayload<{ include: typeof withReplies }>;
+type Reply = CommentWithReplies["replies"][number];
+
+// What every comment and reply sends, also a hidden one
+function toBase(comment: Reply, yourId: string, isOwner: boolean) {
+    return {
+        id: comment.id,
+        writer: comment.user,
+        isYours: comment.userId === yourId,
+        // The writer, or the club's owner
+        canDelete: comment.userId === yourId || isOwner,
+        createdAt: comment.createdAt,
+        editedAt: comment.editedAt,
+    };
+}
+
+function toPlace(comment: Reply) {
+    if (!comment.placeUnit || comment.placeNumber === null || comment.placeTotal === null) return null;
+    return { unit: comment.placeUnit, number: comment.placeNumber, total: comment.placeTotal };
+}
+
+// An open comment, with its text and replies
+function toOpenComment(comment: CommentWithReplies, yourId: string, isOwner: boolean) {
+    return {
+        ...toBase(comment, yourId, isOwner),
+        place: toPlace(comment),
+        isHidden: false,
+        text: comment.text,
+        replyCount: comment.replies.length,
+        // Replies have no place of their own, they follow their parent
+        replies: comment.replies.map((reply) => ({
+            ...toBase(reply, yourId, isOwner),
+            text: reply.text,
+        })),
+    };
+}
+
+// A hidden comment: never its text or its replies, only who wrote it, where and when
+function toHiddenComment(comment: CommentWithReplies, yourId: string, isOwner: boolean) {
+    return {
+        ...toBase(comment, yourId, isOwner),
+        place: toPlace(comment),
+        isHidden: true,
+        replyCount: comment.replies.length,
+    };
+}
+
+type Place = { unit: "PAGES" | "CHAPTERS" | "PERCENT"; number: number; total: number } | null;
+
+// Checks the text. Gives back an error, or the trimmed text
+function readText(text: unknown) {
+    if (typeof text !== "string" || text.trim() === "") return { error: "Write something first." };
+    if (text.trim().length > MAX_TEXT_LENGTH) {
+        return { error: `A comment can be up to ${MAX_TEXT_LENGTH.toLocaleString("en")} characters.` };
+    }
+    return { text: text.trim() };
+}
+
+// Checks the place. null or nothing means "no spoilers". Gives back an error, or the place
+function readPlace(place: any): { error: string } | { place: Place } {
+    if (place == null) return { place: null };
+
+    const { unit, number } = place;
+    if (!isProgressUnit(unit)) return { error: "Pick page, chapter or percent." };
+
+    // A percent is always out of 100
+    const total = unit === "PERCENT" ? 100 : place.total;
+    const word = unit === "PAGES" ? "page" : unit === "CHAPTERS" ? "chapter" : "percent";
+
+    if (unit !== "PERCENT") {
+        const max = unit === "PAGES" ? MAX_PAGES : MAX_CHAPTERS;
+        if (!Number.isInteger(total) || total < 1 || total > max) {
+            return { error: `Type how many ${word}s your book has.` };
+        }
+    }
+    if (!Number.isInteger(number) || number < 0 || number > total) {
+        return { error: `Type a ${word} from 0 to ${total}.` };
+    }
+
+    return { place: { unit, number, total } };
+}
+
+// Finds a comment, but only if it belongs to this club and this book
+function findComment(id: string, clubId: string, bookId: string) {
+    return prisma.comment.findFirst({ where: { id, clubId, bookId }, include: withReplies });
+}
+
+// GET /api/clubs/:id/books/:bookId/comments — the discussion, newest first.
+// Comments you haven't reached yet are sent without their text
+commentsRouter.get("/:id/books/:bookId/comments", async (req, res) => {
+    const { id, bookId } = req.params;
+    const yourId = req.user!.id;
+    const isOwner = res.locals.role === "OWNER";
+
+    const comments = await prisma.comment.findMany({
+        where: { clubId: id, bookId, parentId: null },
+        orderBy: { createdAt: "desc" },
+        include: withReplies,
+    });
+
+    // Your own copy decides which comments are open
+    const yourCopy = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId: yourId, bookId } },
+        include: { book: { select: { pageCount: true } } },
+    });
+
+    res.json(
+        comments.map((comment) =>
+            canSeeComment(comment, yourId, yourCopy)
+                ? toOpenComment(comment, yourId, isOwner)
+                : toHiddenComment(comment, yourId, isOwner)
+        )
+    );
+});
+
+// GET .../comments/:commentId — one comment with its text and replies, for "Show anyway"
+commentsRouter.get("/:id/books/:bookId/comments/:commentId", async (req, res) => {
+    const { id, bookId, commentId } = req.params;
+    const comment = await findComment(commentId, id, bookId);
+
+    // Replies aren't shown on their own, only with their comment
+    if (!comment || comment.parentId) {
+        res.status(404).json({ error: "We couldn't find this comment." });
+        return;
+    }
+
+    res.json(toOpenComment(comment, req.user!.id, res.locals.role === "OWNER"));
+});
+
+// POST .../comments — write a comment, or a reply with parentId
+commentsRouter.post("/:id/books/:bookId/comments", async (req, res) => {
+    const { id, bookId } = req.params;
+    const { parentId } = req.body ?? {};
+
+    const textResult = readText(req.body?.text);
+    if ("error" in textResult) {
+        res.status(400).json({ error: textResult.error });
+        return;
+    }
+
+    const clubBook = await prisma.clubBook.findUnique({
+        where: { clubId_bookId: { clubId: id, bookId } },
+    });
+    if (!clubBook) {
+        res.status(404).json({ error: "Your club doesn't have this book." });
+        return;
+    }
+
+    let place: Place = null;
+
+    if (parentId != null) {
+        // A reply: its parent must be a comment (not a reply) in this club and book
+        const parent =
+            typeof parentId === "string"
+                ? await prisma.comment.findFirst({ where: { id: parentId, clubId: id, bookId } })
+                : null;
+        if (!parent) {
+            res.status(404).json({ error: "We couldn't find the comment you're replying to." });
+            return;
+        }
+        if (parent.parentId) {
+            res.status(400).json({ error: "You can't reply to a reply." });
+            return;
+        }
+    } else {
+        const placeResult = readPlace(req.body?.place);
+        if ("error" in placeResult) {
+            res.status(400).json({ error: placeResult.error });
+            return;
+        }
+        place = placeResult.place;
+    }
+
+    const created = await prisma.comment.create({
+        data: {
+            text: textResult.text,
+            clubId: id,
+            bookId,
+            userId: req.user!.id,
+            parentId: parentId ?? null,
+            placeUnit: place?.unit ?? null,
+            placeNumber: place?.number ?? null,
+            placeTotal: place?.total ?? null,
+        },
+        include: withReplies,
+    });
+
+    res.status(201).json(toOpenComment(created, req.user!.id, res.locals.role === "OWNER"));
+});
+
+// PATCH .../comments/:commentId — change your own comment's text, and a comment's place
+commentsRouter.patch("/:id/books/:bookId/comments/:commentId", async (req, res) => {
+    const { id, bookId, commentId } = req.params;
+    const comment = await findComment(commentId, id, bookId);
+
+    if (!comment) {
+        res.status(404).json({ error: "We couldn't find this comment." });
+        return;
+    }
+    if (comment.userId !== req.user!.id) {
+        res.status(403).json({ error: "You can only edit your own comments." });
+        return;
+    }
+
+    const textResult = readText(req.body?.text);
+    if ("error" in textResult) {
+        res.status(400).json({ error: textResult.error });
+        return;
+    }
+
+    const data: Prisma.CommentUpdateInput = { text: textResult.text, editedAt: new Date() };
+
+    // Replies follow their parent, so only a comment has its own place
+    if (!comment.parentId) {
+        const placeResult = readPlace(req.body?.place);
+        if ("error" in placeResult) {
+            res.status(400).json({ error: placeResult.error });
+            return;
+        }
+        const { place } = placeResult;
+        data.placeUnit = place?.unit ?? null;
+        data.placeNumber = place?.number ?? null;
+        data.placeTotal = place?.total ?? null;
+    }
+
+    const saved = await prisma.comment.update({
+        where: { id: comment.id },
+        data,
+        include: withReplies,
+    });
+
+    res.json(toOpenComment(saved, req.user!.id, res.locals.role === "OWNER"));
+});
+
+// DELETE .../comments/:commentId — the writer or the club's owner. Its replies go too
+commentsRouter.delete("/:id/books/:bookId/comments/:commentId", async (req, res) => {
+    const { id, bookId, commentId } = req.params;
+    const comment = await findComment(commentId, id, bookId);
+
+    if (!comment) {
+        res.status(404).json({ error: "We couldn't find this comment." });
+        return;
+    }
+    if (comment.userId !== req.user!.id && res.locals.role !== "OWNER") {
+        res.status(403).json({ error: "You can only delete your own comments." });
+        return;
+    }
+
+    // The database deletes the replies with it (onDelete: Cascade)
+    await prisma.comment.delete({ where: { id: comment.id } });
+    res.status(204).end();
+});

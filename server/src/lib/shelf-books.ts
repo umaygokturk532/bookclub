@@ -4,6 +4,10 @@ import { prisma } from "./prisma.js";
 
 // Your own shelves and a club's shelves use these the same way
 
+// The biggest numbers we accept, for progress and for a comment's place
+export const MAX_PAGES = 20000;
+export const MAX_CHAPTERS = 2000;
+
 export function isShelf(value: unknown): value is Shelf {
     return Object.values(Shelf).includes(value as Shelf);
 }

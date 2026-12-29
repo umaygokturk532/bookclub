@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import BookHeader from "@/components/books/BookHeader";
 import FinishedModal from "@/components/books/FinishedModal";
 import { MemberProgressList } from "@/components/clubs/MemberProgress";
+import Discussion from "@/components/comments/Discussion";
 import { getClubBook } from "@/lib/books";
 import type { ClubBookDetails, MyBook, Progress } from "@/types/book";
 
@@ -28,6 +29,9 @@ function ClubBookPage() {
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // The celebration. waitingFor is how many members the club is still waiting for
     const [finished, setFinished] = useState<{ waitingFor: number } | null>(null);
+    // Goes up when your progress changes, so the discussion loads again and opens
+    // the comments you've now reached
+    const [refreshKey, setRefreshKey] = useState(0);
 
     // Only what belongs to the club and book in the address
     const current = loaded?.key === key ? loaded : null;
@@ -53,6 +57,7 @@ function ClubBookPage() {
     async function reload(isFinished: boolean) {
         const data = await getClubBook(id!, bookId!);
         setLoaded({ key, book: data });
+        setRefreshKey((n) => n + 1);
 
         if (isFinished) {
             const waitingFor = (data.readers ?? []).filter((r) => r.shelf !== "FINISHED").length;
@@ -65,7 +70,10 @@ function ClubBookPage() {
         if (!book) return;
         const readers = book.readers?.map((r) => (r.isYou ? { ...r, progress } : r));
         setLoaded({ key, book: { ...book, readers } });
+        setRefreshKey((n) => n + 1);
     }
+
+    const yourCopy = book ? getYourCopy(book) : null;
 
     // ?? "": until the book has loaded we don't know the club's name
     const clubName = book?.clubName ?? "";
@@ -90,24 +98,35 @@ function ClubBookPage() {
                 <div className="mt-4 flex flex-col gap-6">
                     <BookHeader
                         book={book}
-                        yourCopy={getYourCopy(book)}
+                        yourCopy={yourCopy}
                         onProgress={handleProgress}
                         onChange={reload}
                     />
-                    <section className="rounded-xl border border-border bg-card p-5 text-card-foreground">
-                        <h2 className="mb-4 font-serif text-lg font-semibold">Members' progress</h2>
-                        {/* ?? []: an older server might not send readers */}
-                        {(book.readers ?? []).length > 0 ? (
-                            <MemberProgressList
-                                readers={book.readers!}
-                                className="grid gap-x-10 gap-y-4 sm:grid-cols-2"
+                    {/* Wide screens: Discussion on the left (2 of 3 columns), Members' progress on
+                        the right. Phones: Members' progress first, so it comes first in the code too,
+                        and lg:row-start-1 puts both in the same row */}
+                    <div className="grid items-start gap-6 lg:grid-cols-3">
+                        <section className="rounded-xl border border-border bg-card p-5 text-card-foreground lg:col-start-3 lg:row-start-1">
+                            <h2 className="mb-4 font-serif text-lg font-semibold">Members' progress</h2>
+                            {/* ?? []: an older server might not send readers */}
+                            {(book.readers ?? []).length > 0 ? (
+                                <MemberProgressList readers={book.readers!} />
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    No member has this book on their own shelves right now.
+                                </p>
+                            )}
+                        </section>
+                        <div className="lg:col-span-2 lg:col-start-1 lg:row-start-1">
+                            <Discussion
+                                clubId={id!}
+                                bookId={book.id}
+                                book={book}
+                                yourCopy={yourCopy}
+                                refreshKey={refreshKey}
                             />
-                        ) : (
-                            <p className="text-sm text-muted-foreground">
-                                No member has this book on their own shelves right now.
-                            </p>
-                        )}
-                    </section>
+                        </div>
+                    </div>
                 </div>
             )}
 
