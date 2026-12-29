@@ -10,6 +10,8 @@ interface BookOnShelfProps {
     book: MyBook;
     leaning: boolean;
     isClub: boolean;
+    // The book's page, or null while the book still has its temporary id
+    bookUrl: string | null;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
     onSaveProgress: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
@@ -20,6 +22,7 @@ function BookOnShelf({
     book,
     leaning,
     isClub,
+    bookUrl,
     onMove,
     onRemove,
     onSaveProgress,
@@ -57,6 +60,7 @@ function BookOnShelf({
                     angle={leaning ? LEAN_ANGLE : 0}
                     onPutBack={() => setIsOut(false)}
                     isClub={isClub}
+                    bookUrl={bookUrl}
                     onMove={onMove}
                     onRemove={onRemove}
                     onSaveProgress={onSaveProgress}

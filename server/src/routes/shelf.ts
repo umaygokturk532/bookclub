@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Book, UserBook } from "../generated/prisma/client.js";
 import { moveOwnBook, updateClubShelves } from "../lib/member-shelves.js";
 import { prisma } from "../lib/prisma.js";
 import {
@@ -19,6 +20,19 @@ export const shelfRouter = Router();
 // Every shelf route needs a logged-in user
 shelfRouter.use(requireAuth);
 
+// One book on your shelves. The list and the book's page send it the same way.
+// suggestedChapters is the function from getSuggestedChapters
+function toOwnBook(
+    userBook: UserBook & { book: Book },
+    suggestedChapters: (bookId: string) => number | null
+) {
+    return {
+        ...toShelfBook(userBook),
+        progress: toProgress(userBook, userBook.book.pageCount),
+        suggestedChapters: suggestedChapters(userBook.bookId),
+    };
+}
+
 // GET /api/shelf — all the books on your shelves
 shelfRouter.get("/", async (req, res) => {
     const userBooks = await prisma.userBook.findMany({
@@ -30,13 +44,39 @@ shelfRouter.get("/", async (req, res) => {
         userBooks.map((userBook) => userBook.bookId)
     );
 
-    res.json(
-        userBooks.map((userBook) => ({
-            ...toShelfBook(userBook),
-            progress: toProgress(userBook, userBook.book.pageCount),
-            suggestedChapters: suggestedChapters(userBook.bookId),
-        }))
-    );
+    res.json(userBooks.map((userBook) => toOwnBook(userBook, suggestedChapters)));
+});
+
+// GET /api/shelf/:bookId — one book on your shelves, for the book's page
+shelfRouter.get("/:bookId", async (req, res) => {
+    const userId = req.user!.id;
+    const { bookId } = req.params;
+
+    // Using your own id makes sure you only see your own copy
+    const userBook = await prisma.userBook.findUnique({
+        where: { userId_bookId: { userId, bookId } },
+        include: { book: true },
+    });
+
+    if (!userBook) {
+        res.status(404).json({ error: "This book isn't on your shelves." });
+        return;
+    }
+
+    const suggestedChapters = await getSuggestedChapters([bookId]);
+
+    // Only clubs you're a member of that have this book, with the club's shelf
+    const clubBooks = await prisma.clubBook.findMany({
+        where: { bookId, club: { memberships: { some: { userId } } } },
+        orderBy: { club: { name: "asc" } },
+        select: { shelf: true, club: { select: { id: true, name: true } } },
+    });
+
+    res.json({
+        ...toOwnBook(userBook, suggestedChapters),
+        finishedAt: userBook.finishedAt,
+        clubs: clubBooks.map(({ shelf, club }) => ({ id: club.id, name: club.name, shelf })),
+    });
 });
 
 // POST /api/shelf — put a book on one of your shelves

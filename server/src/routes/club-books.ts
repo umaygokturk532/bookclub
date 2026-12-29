@@ -1,4 +1,6 @@
 import { Router } from "express";
+import type { Book } from "../generated/prisma/client.js";
+import type { Shelf } from "../generated/prisma/enums.js";
 import {
     addToMemberShelves,
     countUnfinished,
@@ -34,6 +36,25 @@ clubBooksRouter.use("/:id/books", async (req, res, next) => {
     next();
 });
 
+// Adds the members who have each book on their own shelves, and how far they are.
+// The list and the book's page both use this, so they send the same fields.
+// suggestedChapters is for saving your own progress from the club's pages
+async function withReaders(
+    clubId: string,
+    clubBooks: { shelf: Shelf; bookId: string; book: Book }[],
+    yourId: string
+) {
+    const bookIds = clubBooks.map((clubBook) => clubBook.bookId);
+    const readersOf = await getReaders(clubId, bookIds, yourId);
+    const suggestedChapters = await getSuggestedChapters(bookIds);
+
+    return clubBooks.map((clubBook) => ({
+        ...toShelfBook(clubBook),
+        readers: readersOf(clubBook.bookId),
+        suggestedChapters: suggestedChapters(clubBook.bookId),
+    }));
+}
+
 // GET /api/clubs/:id/books — all the books on the club's shelves
 clubBooksRouter.get("/:id/books", async (req, res) => {
     const clubBooks = await prisma.clubBook.findMany({
@@ -42,19 +63,25 @@ clubBooksRouter.get("/:id/books", async (req, res) => {
         include: { book: true },
     });
 
-    // Every book also gets the members who have it on their own shelves, and how far they are.
-    // suggestedChapters is for saving your own progress from the club page
-    const bookIds = clubBooks.map((clubBook) => clubBook.bookId);
-    const readersOf = await getReaders(req.params.id, bookIds, req.user!.id);
-    const suggestedChapters = await getSuggestedChapters(bookIds);
+    res.json(await withReaders(req.params.id, clubBooks, req.user!.id));
+});
 
-    res.json(
-        clubBooks.map((clubBook) => ({
-            ...toShelfBook(clubBook),
-            readers: readersOf(clubBook.bookId),
-            suggestedChapters: suggestedChapters(clubBook.bookId),
-        }))
-    );
+// GET /api/clubs/:id/books/:bookId — one of the club's books, for the club's page of that book.
+// The member check above protects this one too
+clubBooksRouter.get("/:id/books/:bookId", async (req, res) => {
+    const { id, bookId } = req.params;
+    const clubBook = await prisma.clubBook.findUnique({
+        where: { clubId_bookId: { clubId: id, bookId } },
+        include: { book: true, club: { select: { name: true } } },
+    });
+
+    if (!clubBook) {
+        res.status(404).json({ error: "Your club doesn't have this book." });
+        return;
+    }
+
+    const [book] = await withReaders(id, [clubBook], req.user!.id);
+    res.json({ ...book, clubName: clubBook.club.name });
 });
 
 // POST /api/clubs/:id/books — add a book to the club

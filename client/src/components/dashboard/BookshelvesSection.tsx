@@ -9,6 +9,7 @@ import ToggleGroup from "@/components/dashboard/ToggleGroup";
 import { Button } from "@/components/ui/button";
 import {
     addToShelf,
+    getBookUrl,
     getShelfBooks,
     moveToShelf,
     removeFromShelf,
@@ -205,6 +206,7 @@ function BookshelvesSection({ title, note, clubId, clubName, onChange }: Bookshe
                         books={sortBooks(books.filter((book) => book.shelf === shelf), order)}
                         emptyMessage={emptyMessage}
                         isClub={Boolean(clubId)}
+                        getBookUrl={(book) => getBookUrl(book, clubId)}
                         onMove={handleMove}
                         onRemove={handleRemove}
                         onSaveProgress={handleSaveProgress}
@@ -218,7 +220,7 @@ function BookshelvesSection({ title, note, clubId, clubName, onChange }: Bookshe
     // A fragment: in a club, "Reading together" is its own section above the bookshelves
     return (
         <>
-            {clubId && books && <ReadingTogether books={books} />}
+            {clubId && books && <ReadingTogether books={books} clubId={clubId} />}
             <DashboardSection
                 title={title}
                 action={

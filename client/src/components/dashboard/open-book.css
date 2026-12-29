@@ -1,9 +1,10 @@
 /* Covers the whole screen, with a dark layer behind the book */
 .open-book {
     /* The book's size. It's here and not on the stage, because the members' list needs it too.
-       100dvh - 490px leaves room for the move buttons above the book, and the title,
-       the progress box and the remove link below it, on a 667px tall phone */
-    --book-height: min(420px, 100dvh - 490px, 105vw);
+       100dvh - 520px leaves room for the move buttons above the book, and the title,
+       the link to the book's page, the progress box and the remove link below it,
+       on a 667px tall phone */
+    --book-height: min(420px, 100dvh - 520px, 105vw);
     --book-width: calc(var(--book-height) * 2 / 3);
     /* A smaller gap on phones, so there's more room. Wide screens get 36px below */
     --gap: 24px;

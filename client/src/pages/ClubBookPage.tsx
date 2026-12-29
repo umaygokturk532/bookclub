@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import { ArrowLeft } from "lucide-react";
+import BookHeader from "@/components/books/BookHeader";
+import FinishedModal from "@/components/books/FinishedModal";
+import { MemberProgressList } from "@/components/clubs/MemberProgress";
+import { getClubBook } from "@/lib/books";
+import type { ClubBookDetails, MyBook, Progress } from "@/types/book";
+
+// What we loaded, and for which club and book. When the address changes,
+// the old one doesn't match any more, so we never show it while the new one loads
+interface Loaded {
+    key: string;
+    book?: ClubBookDetails;
+    error?: string;
+}
+
+// YOUR OWN copy is your row in the readers, or null if it isn't on your own shelves
+function getYourCopy(book: ClubBookDetails): MyBook | null {
+    const you = book.readers?.find((reader) => reader.isYou);
+    return you ? { ...book, shelf: you.shelf, progress: you.progress } : null;
+}
+
+// A club's page for a book: /clubs/:id/books/:bookId. Only the club's members can see it
+function ClubBookPage() {
+    const { id, bookId } = useParams();
+    const key = `${id}/${bookId}`;
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
+    // The celebration. waitingFor is how many members the club is still waiting for
+    const [finished, setFinished] = useState<{ waitingFor: number } | null>(null);
+
+    // Only what belongs to the club and book in the address
+    const current = loaded?.key === key ? loaded : null;
+    const book = current?.book;
+
+    useEffect(() => {
+        // Start at the top, also when you come from a long club page
+        window.scrollTo(0, 0);
+
+        // If you go to another book before this one loads, we ignore the old answer
+        let isCurrent = true;
+        const loadKey = `${id}/${bookId}`;
+        getClubBook(id!, bookId!)
+            .then((data) => isCurrent && setLoaded({ key: loadKey, book: data }))
+            .catch((err: Error) => isCurrent && setLoaded({ key: loadKey, error: err.message }));
+        return () => {
+            isCurrent = false;
+        };
+    }, [id, bookId]);
+
+    // Loads the book again after starting or finishing it, so the members' list is right too.
+    // BookHeader shows an error if this throws
+    async function reload(isFinished: boolean) {
+        const data = await getClubBook(id!, bookId!);
+        setLoaded({ key, book: data });
+
+        if (isFinished) {
+            const waitingFor = (data.readers ?? []).filter((r) => r.shelf !== "FINISHED").length;
+            setFinished({ waitingFor });
+        }
+    }
+
+    // Your new progress goes on your row in the readers, so the card and the list both change
+    function handleProgress(progress: Progress) {
+        if (!book) return;
+        const readers = book.readers?.map((r) => (r.isYou ? { ...r, progress } : r));
+        setLoaded({ key, book: { ...book, readers } });
+    }
+
+    // ?? "": until the book has loaded we don't know the club's name
+    const clubName = book?.clubName ?? "";
+
+    return (
+        <div className="mx-auto max-w-6xl px-6 pt-8 pb-24">
+            <Link
+                to={`/clubs/${id}`}
+                className="inline-flex items-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+            >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                {clubName || "Back to the club"}
+            </Link>
+
+            {current?.error && <p className="py-20 text-center text-lg">{current.error}</p>}
+
+            {!current && (
+                <div className="mt-4 h-64 animate-pulse rounded-xl bg-secondary/60" aria-label="Loading" />
+            )}
+
+            {book && (
+                <div className="mt-4 flex flex-col gap-6">
+                    <BookHeader
+                        book={book}
+                        yourCopy={getYourCopy(book)}
+                        onProgress={handleProgress}
+                        onChange={reload}
+                    />
+                    <section className="rounded-xl border border-border bg-card p-5 text-card-foreground">
+                        <h2 className="mb-4 font-serif text-lg font-semibold">Members' progress</h2>
+                        {/* ?? []: an older server might not send readers */}
+                        {(book.readers ?? []).length > 0 ? (
+                            <MemberProgressList
+                                readers={book.readers!}
+                                className="grid gap-x-10 gap-y-4 sm:grid-cols-2"
+                            />
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                No member has this book on their own shelves right now.
+                            </p>
+                        )}
+                    </section>
+                </div>
+            )}
+
+            {book && finished && (
+                <FinishedModal
+                    book={book}
+                    waitingFor={finished.waitingFor}
+                    clubName={clubName || undefined}
+                    onClose={() => setFinished(null)}
+                />
+            )}
+        </div>
+    );
+}
+
+export default ClubBookPage;

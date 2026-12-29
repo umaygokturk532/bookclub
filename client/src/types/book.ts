@@ -53,3 +53,20 @@ export interface FoundBook {
     pageCount: number | null;
     coverUrl: string | null;
 }
+// A club that has this book, on the book's page. shelf is the club's shelf, not yours
+export interface BookClub {
+    id: string;
+    name: string;
+    shelf: ShelfName;
+}
+
+// My page for a book. Optional fields, so the page works if the server is older
+export interface MyBookDetails extends MyBook {
+    finishedAt?: string | null;
+    clubs?: BookClub[];
+}
+
+// A club's page for a book
+export interface ClubBookDetails extends MyBook {
+    clubName?: string;
+}

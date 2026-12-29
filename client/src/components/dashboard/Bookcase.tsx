@@ -56,6 +56,8 @@ interface BookcaseProps {
     onFinish: (book: MyBook, viaClubButton: boolean) => Promise<(() => void) | null>;
     // A club's shelves show other button texts in the open book
     isClub: boolean;
+    // The address of a book's page, or null if it can't be opened yet
+    getBookUrl: (book: MyBook) => string | null;
 }
 
 function Bookcase({
@@ -67,6 +69,7 @@ function Bookcase({
     onSaveProgress,
     onFinish,
     isClub,
+    getBookUrl,
 }: BookcaseProps) {
     return (
         <div>
@@ -89,6 +92,7 @@ function Bookcase({
                                         book={book}
                                         leaning={isLeaning(shelf, index)}
                                         isClub={isClub}
+                                        bookUrl={getBookUrl(book)}
                                         onMove={(newShelf) => onMove(book, newShelf)}
                                         onRemove={() => onRemove(book)}
                                         onSaveProgress={(unit, current, total) =>

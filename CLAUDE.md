@@ -13,3 +13,5 @@ Highlight Club is a book club web app. `client/` is React 19 + Vite + Tailwind v
 - Vercel can put the new client live before the new server, so the client must not crash or show "undefined" if a new field is missing.
 - Don't add packages, change unrelated code, commit or push unless asked.
 - Before finishing, run `npm run typecheck` in `server/`, and `npm run build` and `npx eslint src` in `client/`. The old eslint error in `components/ui/button.tsx` is known.
+
+The design of the book pages is in docs/book-pages.md. Follow it for every step.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Trash2, X } from "lucide-react";
+import { Link, useNavigate } from "react-router";
+import { BookOpen, Trash2, X } from "lucide-react";
 import ReadingProgress from "@/components/books/ReadingProgress";
 import MemberProgress from "@/components/clubs/MemberProgress";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -24,6 +25,8 @@ interface OpenBookProps {
     angle: number;
     // A club's shelves: other button texts, and your progress comes from your row in the readers
     isClub: boolean;
+    // The book's page, or null while the book still has its temporary id
+    bookUrl: string | null;
     onPutBack: () => void;
     onMove: (shelf: ShelfName) => void;
     onRemove: () => Promise<void>;
@@ -38,6 +41,7 @@ function OpenBook({
     spineRef,
     angle,
     isClub,
+    bookUrl,
     onPutBack,
     onMove,
     onRemove,
@@ -50,6 +54,7 @@ function OpenBook({
     const [isClosing, setIsClosing] = useState(false);
     const [isRemoving, setIsRemoving] = useState(false);
     const [finishError, setFinishError] = useState("");
+    const navigate = useNavigate();
     const { color, thickness, height } = getBookStyle(book);
 
     // Finds the transform that puts the big book exactly over its spine on the shelf.
@@ -97,13 +102,16 @@ function OpenBook({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    function isMoving() {
+        return bookRef.current!
+            .getAnimations()
+            .some((animation) => animation.playState === "running");
+    }
+
     // The same steps backwards. A click while the book is still moving is ignored,
     // but after finishing a book it must always close, so evenIfMoving skips that check
     async function putBack(evenIfMoving = false) {
-        const isMoving = bookRef.current!
-            .getAnimations()
-            .some((animation) => animation.playState === "running");
-        if (isMoving && !evenIfMoving) return;
+        if (isMoving() && !evenIfMoving) return;
 
         setIsClosing(true);
         const animation = moveBook([
@@ -218,7 +226,15 @@ function OpenBook({
                     className="open-book-stage"
                     style={{ "--thickness": thickness / height } as CSSProperties}
                 >
-                    <div ref={bookRef} className="open-book-3d">
+                    {/* Clicking the big book opens its page. Keyboard users use the link under
+                        the author, so this isn't a button and gets no extra tab stop */}
+                    <div
+                        ref={bookRef}
+                        className={bookUrl ? "open-book-3d cursor-pointer" : "open-book-3d"}
+                        onClick={() => {
+                            if (bookUrl && !isMoving()) navigate(bookUrl);
+                        }}
+                    >
                         <div className="open-book-spine">
                             <SpineFace book={book} />
                         </div>
@@ -241,6 +257,15 @@ function OpenBook({
                         {book.author}
                         {book.pageCount && ` · ${book.pageCount} pages`}
                     </p>
+                    {bookUrl && (
+                        <Link
+                            to={bookUrl}
+                            className={`${lightButton} mt-2 inline-flex items-center gap-1.5 self-center`}
+                        >
+                            <BookOpen className="h-4 w-4" aria-hidden="true" />
+                            Go to the book's page
+                        </Link>
+                    )}
                     {/* bg-card keeps the red text easy to read on the dark background */}
                     {finishError && (
                         <p role="alert" className="mt-4 rounded-lg bg-card px-3 py-2 text-sm text-destructive">
@@ -270,7 +295,7 @@ function OpenBook({
                     {/* Small and far from the other buttons, so nobody clicks it by accident */}
                     <button
                         type="button"
-                        className="mt-10 inline-flex cursor-pointer items-center gap-1.5 self-center rounded px-2 py-1 text-xs text-[#fffcf5]/70 hover:text-[#fffcf5] hover:underline focus-visible:outline-2 focus-visible:outline-white"
+                        className="mt-6 inline-flex cursor-pointer items-center gap-1.5 self-center rounded px-2 py-1 text-xs text-[#fffcf5]/70 hover:text-[#fffcf5] hover:underline focus-visible:outline-2 focus-visible:outline-white"
                         onClick={() => setIsRemoving(true)}
                     >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

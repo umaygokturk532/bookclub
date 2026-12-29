@@ -12,6 +12,8 @@ import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/ResetPasswordPage";
 import ClubPage from "@/pages/ClubPage";
 import JoinPage from "@/pages/JoinPage";
+import BookPage from "@/pages/BookPage";
+import ClubBookPage from "@/pages/ClubBookPage";
 
 function App() {
   return (
@@ -34,6 +36,8 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/clubs/:id" element={<ClubPage />} />
+          <Route path="/clubs/:id/books/:bookId" element={<ClubBookPage />} />
+          <Route path="/books/:bookId" element={<BookPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
 

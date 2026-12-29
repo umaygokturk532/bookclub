@@ -1,5 +1,13 @@
 import { apiRequest } from "@/lib/api";
-import type { FoundBook, MyBook, Progress, ProgressUnit, ShelfName } from "@/types/book";
+import type {
+    ClubBookDetails,
+    FoundBook,
+    MyBook,
+    MyBookDetails,
+    Progress,
+    ProgressUnit,
+    ShelfName,
+} from "@/types/book";
 
 export function searchBooks(query: string) {
     return apiRequest<FoundBook[]>(`/books/search?q=${encodeURIComponent(query)}`);
@@ -13,6 +21,23 @@ function shelfPath(clubId?: string) {
 
 export function getShelfBooks(clubId?: string) {
     return apiRequest<MyBook[]>(shelfPath(clubId));
+}
+
+// One book on your own shelves, for its page
+export function getMyBook(bookId: string) {
+    return apiRequest<MyBookDetails>(`/shelf/${bookId}`);
+}
+
+// One of a club's books, for the club's page of that book
+export function getClubBook(clubId: string, bookId: string) {
+    return apiRequest<ClubBookDetails>(`/clubs/${clubId}/books/${bookId}`);
+}
+
+// The address of a book's page: your own, or a club's.
+// null while a book you just added still has its temporary id (the Hardcover one)
+export function getBookUrl(book: MyBook, clubId?: string) {
+    if (book.id === book.externalId) return null;
+    return clubId ? `/clubs/${clubId}/books/${book.id}` : `/books/${book.id}`;
 }
 
 export function addToShelf(externalId: string, shelf: ShelfName, clubId?: string) {
