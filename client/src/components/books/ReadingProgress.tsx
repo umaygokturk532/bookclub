@@ -1,21 +1,34 @@
 import { useState, type FormEvent } from "react";
-import ToggleGroup from "@/components/dashboard/ToggleGroup";
+import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
 import type { MyBook, ProgressUnit } from "@/types/book";
 
-// The names on the tabs, and what the server calls them
-const unitNames: Record<string, ProgressUnit> = {
-    Pages: "PAGES",
-    Chapters: "CHAPTERS",
-    "%": "PERCENT",
-};
+// The words in the dropdown, and what the server calls them
+const unitNames: { unit: ProgressUnit; name: string }[] = [
+    { unit: "PAGES", name: "Page" },
+    { unit: "CHAPTERS", name: "Chapter" },
+    { unit: "PERCENT", name: "%" },
+];
+
+// The same height, text size, corners and focus ring as the inputs, but no border until you
+// focus it, so it reads like a word in the sentence. 16px text on phones (text-base),
+// so iPhones don't zoom in. field-sizing-content makes it only as wide as the word,
+// in browsers that know it. scheme-dark makes the open list dark in dark mode
+const selectClass =
+    "h-9 cursor-pointer appearance-none rounded-lg border border-transparent bg-transparent py-1 pr-5 pl-1.5 text-base font-medium outline-none field-sizing-content scheme-light hover:bg-secondary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:scheme-dark";
+
+// Narrower on phones with less padding, so a 4-digit page number still fits on one line
+const numberClass = "h-9 w-14 px-1.5 text-center sm:w-16 sm:px-2.5";
 
 interface ReadingProgressProps {
     book: MyBook;
     onSave: (unit: ProgressUnit, current: number, total: number) => Promise<void>;
     onFinish: () => void;
+    // On the book pages the card around it already has a progress bar and padding,
+    // so the box leaves out its own
+    inCard?: boolean;
 }
 
 // Inputs always hold text, so we turn the saved numbers into text for them
@@ -23,7 +36,7 @@ function toText(number: number | null) {
     return number ? String(number) : "";
 }
 
-function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
+function ReadingProgress({ book, onSave, onFinish, inCard = false }: ReadingProgressProps) {
     // A book you've just added has no progress yet
     const progress = book.progress ?? getEmptyProgress(book.pageCount);
     // ?? null: an older server doesn't send suggestedChapters yet
@@ -49,11 +62,10 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
     const saved = describeProgress(progress, unit);
     const isPercent = unit === "PERCENT";
     const word = unit === "PAGES" ? "page" : "chapter";
-    const tabName = Object.keys(unitNames).find((name) => unitNames[name] === unit)!;
+    const boxClass = inCard ? "pt-2" : "rounded-xl bg-card p-4 text-card-foreground";
 
-    // Switching shows the numbers saved for that unit
-    function handleUnitChange(name: string) {
-        const newUnit = unitNames[name];
+    // Switching shows the numbers saved for that unit. Nothing is saved until you press Save
+    function handleUnitChange(newUnit: ProgressUnit) {
         const inputs = getInputs(newUnit);
         setUnit(newUnit);
         setCurrent(inputs.current);
@@ -103,7 +115,7 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
 
     if (askFinished) {
         return (
-            <div className="rounded-xl bg-card p-4 text-card-foreground">
+            <div className={boxClass}>
                 <p className="mb-3 font-semibold">
                     {isPercent ? "You're at 100%!" : `You're on the last ${word}!`} Did you
                     finish it?
@@ -121,50 +133,49 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
     }
 
     return (
-        <form onSubmit={handleSubmit} className="rounded-xl bg-card p-4 text-card-foreground">
-            <div className="mb-3 flex justify-center">
-                <ToggleGroup
-                    label="Track by"
-                    options={Object.keys(unitNames)}
-                    value={tabName}
-                    onChange={handleUnitChange}
+        <form onSubmit={handleSubmit} className={boxClass}>
+            {/* One line: [Page v] [144] of [320] [Save]. Smaller gaps on phones, so it fits */}
+            <div className="flex items-center justify-center gap-1 text-sm sm:gap-2">
+                <div className="relative shrink-0">
+                    <select
+                        aria-label="Track by"
+                        value={unit}
+                        onChange={(e) => handleUnitChange(e.target.value as ProgressUnit)}
+                        className={selectClass}
+                    >
+                        {unitNames.map(({ unit: option, name }) => (
+                            // The theme colours keep the open list easy to read in dark mode
+                            <option key={option} value={option} className="bg-card text-card-foreground">
+                                {name}
+                            </option>
+                        ))}
+                    </select>
+                    {/* Our own small arrow, close to the word. Clicks go through it to the select */}
+                    <ChevronDown
+                        className="pointer-events-none absolute top-1/2 right-1 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                </div>
+                <Input
+                    value={current}
+                    onChange={(e) => setCurrent(e.target.value)}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    aria-label={
+                        isPercent ? "Percent read" : unit === "PAGES" ? "Page you're on" : "Chapter you're on"
+                    }
+                    className={numberClass}
                 />
-            </div>
-
-            <div className="flex items-center justify-center gap-2 text-sm">
-                {isPercent ? (
+                {!isPercent && (
                     <>
+                        <span aria-hidden="true">of</span>
                         <Input
-                            id="current-progress"
-                            value={current}
-                            onChange={(e) => setCurrent(e.target.value)}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            aria-label="Percent read"
-                            className="h-9 w-16 text-center"
-                        />
-                        <span aria-hidden="true">%</span>
-                    </>
-                ) : (
-                    <>
-                        <label htmlFor="current-progress">{unit === "PAGES" ? "Page" : "Chapter"}</label>
-                        <Input
-                            id="current-progress"
-                            value={current}
-                            onChange={(e) => setCurrent(e.target.value)}
-                            inputMode="numeric"
-                            autoComplete="off"
-                            className="h-9 w-16 text-center"
-                        />
-                        <label htmlFor="total-progress">of</label>
-                        <Input
-                            id="total-progress"
                             value={total}
                             onChange={(e) => setTotal(e.target.value)}
                             inputMode="numeric"
                             autoComplete="off"
                             aria-label={unit === "PAGES" ? "Pages in your book" : "Chapters in your book"}
-                            className="h-9 w-16 text-center"
+                            className={numberClass}
                         />
                     </>
                 )}
@@ -181,21 +192,23 @@ function ReadingProgress({ book, onSave, onFinish }: ReadingProgressProps) {
             {/* Without a page count we can't turn chapters or percent into pages for the goal */}
             {unit !== "PAGES" && !progress.totalPages && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                    Add the page count under Pages, so this counts toward your reading goal.
+                    Pick Page and add the page count, so this counts toward your reading goal.
                 </p>
             )}
 
             {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
-            <div className="mt-3 flex items-center gap-3">
-                <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
-                    <div
-                        className="h-full rounded-full bg-primary transition-[width] duration-500"
-                        style={{ width: `${saved.percent}%` }}
-                    />
+            {!inCard && (
+                <div className="mt-3 flex items-center gap-3">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary">
+                        <div
+                            className="h-full rounded-full bg-primary transition-[width] duration-500"
+                            style={{ width: `${saved.percent}%` }}
+                        />
+                    </div>
+                    <span className="text-xs text-muted-foreground">{saved.percent}% read</span>
                 </div>
-                <span className="text-xs text-muted-foreground">{saved.percent}% read</span>
-            </div>
+            )}
         </form>
     );
 }

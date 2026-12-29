@@ -13,6 +13,8 @@
 - Book title: h1, font-serif text-3xl sm:text-4xl font-bold break-words. Card titles: h2, font-serif text-lg font-semibold. Small details: text-sm text-muted-foreground.
 - Buttons: the Button component, size="lg". Only one filled button in the top card, the others variant="outline".
 - Progress bars: h-2 rounded-full bg-secondary, filled with bg-primary.
+- The progress box is one line: [Page v] [144] of [320] [Save], [Chapter v] [12] of [24] [Save], or [% v] [45] [Save]. The dropdown is a plain <select> named "Track by" that looks like part of the text. On the book pages the box leaves out its own bar, because the top card already has one.
+- In the open book, the link to a book's page is "Highlights & more", with the Highlighter icon. Clicking the big cover goes there too.
 - A quote or highlight: serif text on #FFE38F with #4A3F35 text, box-decoration-clone, like the favourite highlight on ClubCard.
 - Never show empty boxes or "coming soon" for parts that aren't built yet.
 

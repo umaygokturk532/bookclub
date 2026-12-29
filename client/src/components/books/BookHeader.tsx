@@ -136,6 +136,7 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange }: BookHe
                             book={{ ...yourCopy, progress }}
                             onSave={handleSave}
                             onFinish={() => move("FINISHED")}
+                            inCard
                         />
                     </div>
                 )}

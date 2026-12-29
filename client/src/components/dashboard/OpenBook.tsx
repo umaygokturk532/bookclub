@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { BookOpen, Trash2, X } from "lucide-react";
+import { Highlighter, Trash2, X } from "lucide-react";
 import ReadingProgress from "@/components/books/ReadingProgress";
 import MemberProgress from "@/components/clubs/MemberProgress";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -261,9 +261,10 @@ function OpenBook({
                         <Link
                             to={bookUrl}
                             className={`${lightButton} mt-2 inline-flex items-center gap-1.5 self-center`}
+                            aria-label={`Highlights & more for ${book.title}`}
                         >
-                            <BookOpen className="h-4 w-4" aria-hidden="true" />
-                            Go to the book's page
+                            <Highlighter className="h-4 w-4" aria-hidden="true" />
+                            Highlights & more
                         </Link>
                     )}
                     {/* bg-card keeps the red text easy to read on the dark background */}
