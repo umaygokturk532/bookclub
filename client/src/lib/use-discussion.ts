@@ -52,11 +52,12 @@ export function useDiscussion(clubId: string, bookId: string, refreshKey: number
 
     // Loading again replaces the list but never empties it first, so the boxes you're typing
     // in, open reply boxes and opened replies stay as they are
+    // Gives back true if the comments were loaded
     const loadComments = useCallback(() => {
         const requestedFor = `${clubId}/${bookId}`;
         return getComments(clubId, bookId)
             .then((data) => {
-                if (currentPage.current !== requestedFor) return;
+                if (currentPage.current !== requestedFor) return false;
                 setComments(data);
                 setError("");
                 // latestAt also covers replies to hidden comments. ISO times sort like dates
@@ -82,14 +83,22 @@ export function useDiscussion(clubId: string, bookId: string, refreshKey: number
                     }
                     return ids;
                 });
+                return true;
             })
             .catch((err: Error) => {
                 if (currentPage.current === requestedFor) setError(err.message);
+                return false;
             });
     }, [clubId, bookId]);
 
+    // The refreshKey the newest loaded comments belong to. The progress bar waits for the
+    // comments after you save progress, so it knows which comments you passed
+    const [loadedRefreshKey, setLoadedRefreshKey] = useState<number | null>(null);
+
     useEffect(() => {
-        loadComments();
+        loadComments().then((loaded) => {
+            if (loaded) setLoadedRefreshKey(refreshKey);
+        });
     }, [loadComments, refreshKey]);
 
     // Coming back to the tab loads the comments again, so you see what others wrote meanwhile
@@ -164,6 +173,7 @@ export function useDiscussion(clubId: string, bookId: string, refreshKey: number
     return {
         comments,
         error,
+        loadedRefreshKey,
         revealed,
         newIds,
         pinnedIds,

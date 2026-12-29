@@ -1,34 +1,138 @@
-/* When you pass a bubble: after the bar has moved (0.5s), the bubble shrinks away quickly... */
-@keyframes timeline-pop {
+/* The show on the progress bar. Times match lib/timeline-show.ts: a pop takes 0.6s and the
+   bubble bursts after 0.25s. --delay is set on each element, so pops come one after the other */
+
+/* 1. The bubble swells to about 1.35 times its size with a small wobble, then it's gone at once */
+@keyframes timeline-swell {
+    0% {
+        transform: scale(1);
+    }
+    40% {
+        transform: scale(1.25) rotate(-7deg);
+    }
+    70% {
+        transform: scale(1.3) rotate(6deg);
+    }
+    99% {
+        transform: scale(1.35) rotate(0deg);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1.35);
+        opacity: 0;
+    }
+}
+
+.timeline-swell {
+    animation: timeline-swell 0.25s ease-out var(--delay, 0ms) both;
+}
+
+/* 2. A thin ring grows out of it and fades */
+@keyframes timeline-ring {
+    from {
+        transform: scale(0.8);
+        opacity: 0.9;
+    }
     to {
+        transform: scale(2.3);
+        opacity: 0;
+    }
+}
+
+.timeline-ring {
+    opacity: 0;
+    animation: timeline-ring 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) both;
+}
+
+/* 3. The drops fly out, fall a little and fade */
+@keyframes timeline-drop {
+    0% {
+        transform: translate(0, 0) scale(1);
+        opacity: 1;
+    }
+    65% {
+        transform: translate(var(--dx), var(--dy)) scale(0.9);
+        opacity: 1;
+    }
+    100% {
+        transform: translate(var(--dx), calc(var(--dy) + 9px)) scale(0.6);
+        opacity: 0;
+    }
+}
+
+.timeline-drop {
+    opacity: 0;
+    animation: timeline-drop 0.35s ease-out calc(var(--delay, 0ms) + 0.25s) both;
+}
+
+/* 4. The line drops from the bubble's place onto the bar and lands with one small bounce */
+@keyframes timeline-line-drop {
+    0% {
+        transform: translateY(-30px);
+        opacity: 0;
+    }
+    15% {
+        opacity: 1;
+    }
+    65% {
+        transform: translateY(0);
+    }
+    82% {
+        transform: translateY(-4px);
+    }
+    100% {
+        transform: translateY(0);
+    }
+}
+
+.timeline-line-drop {
+    animation: timeline-line-drop 0.4s ease-in calc(var(--delay, 0ms) + 0.25s) both;
+}
+
+/* A smaller bubble coming back after part of a group popped, or a line turning back into a
+   bubble when you go back to an earlier page: a soft pop-in, without a burst */
+@keyframes timeline-pop-in {
+    0% {
         transform: scale(0);
         opacity: 0;
     }
+    70% {
+        transform: scale(1.1);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1);
+    }
 }
 
-.timeline-pop {
-    animation: timeline-pop 0.25s ease-in 0.5s forwards;
+.timeline-pop-in {
+    animation: timeline-pop-in 0.3s ease-out var(--delay, 0ms) both;
 }
 
-/* ...and the line grows in its place */
-@keyframes timeline-line-in {
-    from {
-        transform: scaleY(0);
+@keyframes timeline-fade-out {
+    to {
         opacity: 0;
     }
 }
 
-.timeline-line-in {
-    animation: timeline-line-in 0.25s ease-out 0.65s both;
+@keyframes timeline-fade-in {
+    from {
+        opacity: 0;
+    }
 }
 
-/* No animation with "reduce motion": the line is just there */
+/* With "reduce motion": no swelling, drops or bouncing. The bubble fades out, the line fades in */
 @media (prefers-reduced-motion: reduce) {
-    .timeline-pop {
+    .timeline-swell {
+        animation: timeline-fade-out 0.3s var(--delay, 0ms) both;
+    }
+
+    .timeline-ring,
+    .timeline-drop {
         display: none;
     }
 
-    .timeline-line-in {
-        animation: none;
+    .timeline-line-drop,
+    .timeline-pop-in {
+        animation: timeline-fade-in 0.3s calc(var(--delay, 0ms) + 0.2s) both;
     }
 }

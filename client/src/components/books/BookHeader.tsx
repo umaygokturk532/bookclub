@@ -95,30 +95,21 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBa
             );
         }
 
-        // A finished book is always at 100%. We never show its old page, chapter or percent
-        if (yourCopy.shelf === "FINISHED") {
-            const timeline = renderBar?.(100);
-            // The timeline is taller (room for bubbles), so the text goes to its bottom, next to the bar
-            return (
-                <div className={`flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
-                    {timeline ?? <div className="h-2 flex-1 rounded-full bg-primary" aria-hidden="true" />}
-                    <span className="text-sm text-muted-foreground">
-                        100% · Finished{finishedAt && ` on ${formatDate(finishedAt)}`}
-                    </span>
-                </div>
-            );
-        }
-
-        // Reading now. A book you've just added has no progress yet
+        // Reading now or Finished. Both draw the bar in the same place in the code, so on a club's
+        // page the timeline stays the same and its bubbles can pop when you finish.
+        // A finished book is always at 100%. We never show its old page, chapter or percent.
+        // A book you've just added has no progress yet
+        const isFinished = yourCopy.shelf === "FINISHED";
         const progress = yourCopy.progress ?? getEmptyProgress(book.pageCount);
-        const { percent } = describeProgress(progress);
+        const percent = isFinished ? 100 : describeProgress(progress).percent;
         const timeline = renderBar?.(percent);
 
         return (
             <>
-                <p className="text-sm">{describeYourPlace(progress)}</p>
-                <div className={`mt-2 flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
-                    {/* The text says the percent, so screen readers skip the bar */}
+                {isFinished ? null : <p className="mb-2 text-sm">{describeYourPlace(progress)}</p>}
+                {/* The timeline is taller (room for bubbles), so the text goes to its bottom, next to the bar.
+                    The text says the percent, so screen readers skip the bar */}
+                <div className={`flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
                     {timeline ?? (
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
                             <div
@@ -127,26 +118,32 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBa
                             />
                         </div>
                     )}
-                    <span className="text-sm text-muted-foreground">{percent}%</span>
+                    <span className="text-sm text-muted-foreground">
+                        {isFinished ? `100% · Finished${finishedAt ? ` on ${formatDate(finishedAt)}` : ""}` : `${percent}%`}
+                    </span>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-3">
-                    <Button size="lg" aria-expanded={isUpdating} onClick={() => setIsUpdating(!isUpdating)}>
-                        {isUpdating ? "Close" : "Update progress"}
-                    </Button>
-                    <Button size="lg" variant="outline" disabled={busy} onClick={() => move("FINISHED")}>
-                        I finished it
-                    </Button>
-                </div>
-                {/* It stays open after saving, because it can ask "Did you finish it?" */}
-                {isUpdating && (
-                    <div className="mt-4 border-t border-border pt-2">
-                        <ReadingProgress
-                            book={{ ...yourCopy, progress }}
-                            onSave={handleSave}
-                            onFinish={() => move("FINISHED")}
-                            inCard
-                        />
-                    </div>
+                {isFinished ? null : (
+                    <>
+                        <div className="mt-4 flex flex-wrap gap-3">
+                            <Button size="lg" aria-expanded={isUpdating} onClick={() => setIsUpdating(!isUpdating)}>
+                                {isUpdating ? "Close" : "Update progress"}
+                            </Button>
+                            <Button size="lg" variant="outline" disabled={busy} onClick={() => move("FINISHED")}>
+                                I finished it
+                            </Button>
+                        </div>
+                        {/* It stays open after saving, because it can ask "Did you finish it?" */}
+                        {isUpdating && (
+                            <div className="mt-4 border-t border-border pt-2">
+                                <ReadingProgress
+                                    book={{ ...yourCopy, progress }}
+                                    onSave={handleSave}
+                                    onFinish={() => move("FINISHED")}
+                                    inCard
+                                />
+                            </div>
+                        )}
+                    </>
                 )}
             </>
         );

@@ -32,6 +32,8 @@ function ClubBookPage() {
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     // The celebration. waitingFor is how many members the club is still waiting for
     const [finished, setFinished] = useState<{ waitingFor: number } | null>(null);
+    // The celebration waits while the bubbles you passed pop on the progress bar
+    const [celebrateAfterShow, setCelebrateAfterShow] = useState<{ waitingFor: number } | null>(null);
     // Goes up when your progress changes, so the discussion loads again and opens
     // the comments you've now reached
     const [refreshKey, setRefreshKey] = useState(0);
@@ -76,9 +78,30 @@ function ClubBookPage() {
 
         if (isFinished) {
             const waitingFor = (data.readers ?? []).filter((r) => r.shelf !== "FINISHED").length;
-            setFinished({ waitingFor });
+            // With the timeline on the bar, the bubbles that were left pop first. Without it,
+            // FinishedModal opens right away
+            if (getTimeline()) setCelebrateAfterShow({ waitingFor });
+            else setFinished({ waitingFor });
         }
     }
+
+    // After the show on the bar (or right away when no bubble pops), the celebration opens
+    function handleShowEnd() {
+        if (!celebrateAfterShow) return;
+        setFinished(celebrateAfterShow);
+        setCelebrateAfterShow(null);
+    }
+
+    // Just in case the show never ends, for example when the comments can't be loaded:
+    // the celebration never waits longer than 5 seconds
+    useEffect(() => {
+        if (!celebrateAfterShow) return;
+        const timer = setTimeout(() => {
+            setFinished(celebrateAfterShow);
+            setCelebrateAfterShow(null);
+        }, 5000);
+        return () => clearTimeout(timer);
+    }, [celebrateAfterShow]);
 
     // Your new progress goes on your row in the readers, so the card and the list both change
     function handleProgress(progress: Progress) {
@@ -107,6 +130,10 @@ function ClubBookPage() {
                 newIds={discussion.newIds}
                 revealed={discussion.revealed}
                 onJump={(commentId) => discussion.showComment(commentId, true)}
+                // A save, start or finish on this page puts on a show, once the new comments are here
+                showKey={refreshKey}
+                isWaiting={discussion.loadedRefreshKey !== refreshKey}
+                onShowEnd={handleShowEnd}
             />
         );
     }
