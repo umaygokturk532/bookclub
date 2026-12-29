@@ -18,9 +18,14 @@ export function useActivity() {
 
         load();
         document.addEventListener("visibilitychange", handleVisible);
+        // Meeting news was seen, or a meeting changed: the dot and "What's new" load again
+        window.addEventListener("meeting-news-seen", load);
+        window.addEventListener("meetings-changed", load);
         return () => {
             isCurrent = false;
             document.removeEventListener("visibilitychange", handleVisible);
+            window.removeEventListener("meeting-news-seen", load);
+            window.removeEventListener("meetings-changed", load);
         };
     }, []);
 

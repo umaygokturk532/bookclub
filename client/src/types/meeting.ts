@@ -53,6 +53,12 @@ export interface Meeting {
     suggestions?: MeetingSuggestion[];
 }
 
+// A meeting in the calendar: the same as on the book page, with its club and book
+export interface CalendarMeeting extends Meeting {
+    club: { id: string; name: string };
+    book: { id: string; title: string; coverUrl: string | null };
+}
+
 // What the form sends
 export interface MeetingInput {
     startsAt: string;

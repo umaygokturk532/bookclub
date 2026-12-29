@@ -1,5 +1,12 @@
 import { apiRequest } from "@/lib/api";
-import type { Meeting, MeetingAnswer, MeetingInput } from "@/types/meeting";
+import type {
+    CalendarMeeting,
+    Meeting,
+    MeetingAnswer,
+    MeetingInput,
+    MeetingPerson,
+    MeetingSuggestion,
+} from "@/types/meeting";
 
 function meetingsPath(clubId: string, bookId: string) {
     return `/clubs/${clubId}/books/${bookId}/meetings`;
@@ -106,10 +113,10 @@ export function toTimeValue(date: Date) {
     return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-// A week from today at 19:00, where the forms start
-export function getFirstMeetingDate() {
-    const date = new Date();
-    date.setDate(date.getDate() + 7);
+// Where the forms start: a week from today at 19:00, or the day you chose at 19:00
+export function getFirstMeetingDate(day?: Date) {
+    const date = day ? new Date(day) : new Date();
+    if (!day) date.setDate(date.getDate() + 7);
     date.setHours(19, 0, 0, 0);
     return date;
 }
@@ -125,4 +132,68 @@ export function readMeetingTime(date: string, time: string): { startsAt: Date } 
     if (startsAt.getTime() <= Date.now()) return { error: "Pick a time in the future." };
     if (startsAt.getTime() > Date.now() + MAX_AHEAD_MS) return { error: "Pick a date within the next 2 years." };
     return { startsAt };
+}
+
+// The meetings of all your clubs (or only one club) between from and to, soonest first.
+// At most 62 days at once
+export function getCalendarMeetings(from: Date, to: Date, clubId?: string) {
+    const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
+    if (clubId) params.set("clubId", clubId);
+    return apiRequest<CalendarMeeting[]>(`/meetings?${params}`);
+}
+
+// Opening a meeting in the calendar marks its alerts as seen
+export function markMeetingSeen(meetingId: string) {
+    return apiRequest(`/meetings/${meetingId}/notices/seen`, "PUT");
+}
+
+// A meeting is over 3 hours after it starts
+export const MEETING_LENGTH_MS = 3 * 60 * 60 * 1000;
+
+export function isOver(meeting: Meeting) {
+    return new Date(meeting.startsAt).getTime() + MEETING_LENGTH_MS < Date.now();
+}
+
+// How a meeting looks in the calendar, from what matters most
+export type MeetingLook = "everyone" | "going" | "open" | "cant";
+
+export function getMeetingLook(meeting: Meeting): MeetingLook {
+    if (meeting.everyoneGoing) return "everyone";
+    if (meeting.yourAnswer === "GOING") return "going";
+    if (meeting.yourAnswer === "CANT") return "cant";
+    return "open";
+}
+
+// The same in words, for screen readers and the legend
+export const lookNames: Record<MeetingLook, string> = {
+    everyone: "Everyone's going",
+    going: "You're going",
+    open: "You haven't answered",
+    cant: "You can't come",
+};
+
+// The meeting after you answer, before the server says so. Clicking your own answer again takes it back
+export function withAnswer<T extends Meeting>(meeting: T, me: MeetingPerson, choice: MeetingAnswer): T {
+    const newAnswer = meeting.yourAnswer === choice ? null : choice;
+    const others = (list: MeetingPerson[]) => list.filter((p) => p.id !== me.id);
+    return {
+        ...meeting,
+        yourAnswer: newAnswer,
+        going: newAnswer === "GOING" ? [...others(meeting.going), me] : others(meeting.going),
+        cant: newAnswer === "CANT" ? [...others(meeting.cant), me] : others(meeting.cant),
+        noAnswer: newAnswer ? meeting.noAnswer?.filter((p) => p.id !== me.id) : meeting.noAnswer,
+    };
+}
+
+// The meeting after you vote on a suggested time, before the server says so
+export function withVote<T extends Meeting>(meeting: T, suggestion: MeetingSuggestion, me: MeetingPerson, choice: MeetingAnswer): T {
+    const newVote = suggestion.yourVote === choice ? null : choice;
+    const others = (list: MeetingPerson[]) => list.filter((p) => p.id !== me.id);
+    const changed: MeetingSuggestion = {
+        ...suggestion,
+        yourVote: newVote,
+        works: newVote === "GOING" ? [...others(suggestion.works), me] : others(suggestion.works),
+        doesnt: newVote === "CANT" ? [...others(suggestion.doesnt), me] : others(suggestion.doesnt),
+    };
+    return { ...meeting, suggestions: meeting.suggestions?.map((s) => (s.id === suggestion.id ? changed : s)) };
 }

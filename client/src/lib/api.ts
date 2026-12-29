@@ -1,3 +1,12 @@
+// An error from our server, with its status code. 404 can mean an older server without that route
+export class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+    }
+}
+
 // Sends a request to our server and gives back the JSON.
 // Throws an Error with a message we can show if something goes wrong.
 export async function apiRequest<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -13,7 +22,7 @@ export async function apiRequest<T>(path: string, method = "GET", body?: unknown
     const data = await res.json().catch(() => null);
 
     if (!res.ok) {
-        throw new Error(data?.error ?? "Something went wrong. Please try again.");
+        throw new ApiError(data?.error ?? "Something went wrong. Please try again.", res.status);
     }
     return data as T;
 }

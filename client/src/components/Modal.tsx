@@ -7,11 +7,20 @@ interface ModalProps {
     description?: string;
     // Changes the title's size, for example for a big celebration title
     titleClassName?: string;
+    // Changes the box's width, for example for the big "My meetings" calendar
+    sizeClassName?: string;
     onClose: () => void;
     children: ReactNode;
 }
 
-function Modal({ title, description, titleClassName = "text-xl", onClose, children }: ModalProps) {
+function Modal({
+    title,
+    description,
+    titleClassName = "text-xl",
+    sizeClassName = "w-[calc(100%-2rem)] max-w-md",
+    onClose,
+    children,
+}: ModalProps) {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const titleId = useId();
 
@@ -25,7 +34,7 @@ function Modal({ title, description, titleClassName = "text-xl", onClose, childr
         <dialog
             ref={dialogRef}
             aria-labelledby={titleId}
-            className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/50"
+            className={`m-auto rounded-xl border border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/50 ${sizeClassName}`}
             onClose={(event) => {
                 // Runs after the Escape key or dialog.close()
                 if (!event.currentTarget.open) onClose();

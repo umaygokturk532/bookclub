@@ -9,13 +9,8 @@ import {
     notify,
 } from "../lib/meeting-notices.js";
 import { getOverBefore } from "../lib/meetings.js";
-import {
-    describeForReader,
-    getDistanceForReader,
-    getReaderContext,
-    readPlace,
-    type ReaderCopy,
-} from "../lib/places.js";
+import { getMembers, toMeeting, withDetails } from "../lib/meeting-view.js";
+import { getReaderContext, readPlace } from "../lib/places.js";
 import { prisma } from "../lib/prisma.js";
 
 const MAX_LOCATION_LENGTH = 200;
@@ -26,98 +21,6 @@ const MAX_SUGGESTIONS = 3;
 
 // club-books.ts uses this router after its member check, so everyone here is in the club
 export const meetingsRouter = Router();
-
-// Never send emails to other members
-const person = { select: { id: true, name: true, image: true } } as const;
-
-// A meeting with its answers and its suggestions. Suggestions in the past aren't loaded
-function withDetails() {
-    return {
-        answers: { include: { user: person } },
-        suggestions: {
-            where: { startsAt: { gt: new Date() } },
-            orderBy: { startsAt: "asc" },
-            include: { createdBy: person, votes: { include: { user: person } } },
-        },
-    } satisfies Prisma.MeetingInclude;
-}
-type MeetingWithDetails = Prisma.MeetingGetPayload<{ include: ReturnType<typeof withDetails> }>;
-type ReaderContext = Awaited<ReturnType<typeof getReaderContext>>;
-type Person = { id: string; name: string; image: string | null };
-
-// The club's current members. Only they count: someone who left isn't shown any more
-async function getMembers(clubId: string): Promise<Person[]> {
-    const memberships = await prisma.membership.findMany({
-        where: { clubId },
-        orderBy: { joinedAt: "asc" },
-        select: { user: person },
-    });
-    return memberships.map((m) => m.user);
-}
-
-// Everyone can when every current member said yes, and the club has at least 2 members
-function isEveryone(members: Person[], yes: Person[]) {
-    return members.length >= 2 && members.every((m) => yes.some((p) => p.id === m.id));
-}
-
-// What we send for a meeting: who's going, who can't and who hasn't answered, your own answer,
-// if you can change it, "read up to" in your own unit, and the other times people suggested
-function toMeeting(
-    meeting: MeetingWithDetails,
-    yourId: string,
-    isOwner: boolean,
-    context: ReaderContext,
-    members: Person[]
-) {
-    const isMember = (id: string) => members.some((m) => m.id === id);
-    const answers = meeting.answers.filter((a) => isMember(a.userId));
-    const going = answers.filter((a) => a.answer === "GOING").map((a) => a.user);
-    const cant = answers.filter((a) => a.answer === "CANT").map((a) => a.user);
-    // The person who made it, or the club's owner
-    const canEdit = meeting.createdById === yourId || isOwner;
-
-    const { placeUnit, placeNumber, placeTotal, placePercent } = meeting;
-    const place =
-        placeUnit && placeNumber !== null && placeTotal !== null
-            ? { unit: placeUnit, number: placeNumber, total: placeTotal, percent: placePercent }
-            : null;
-    const copy = context.copy as ReaderCopy | null;
-    const known = place && {
-        forPlace: context.knownOf(place.total),
-        forReader: context.knownOf(copy?.totalChapters ?? null),
-    };
-
-    return {
-        id: meeting.id,
-        startsAt: meeting.startsAt,
-        location: meeting.location,
-        // As it was written, for editing
-        place,
-        readerPlace: place && known ? describeForReader(place, copy, known.forPlace, known.forReader) : null,
-        distance: place && known ? getDistanceForReader(place, copy, known.forPlace, known.forReader) : null,
-        going,
-        cant,
-        noAnswer: members.filter((m) => !answers.some((a) => a.userId === m.id)),
-        everyoneGoing: isEveryone(members, going),
-        yourAnswer: answers.find((a) => a.userId === yourId)?.answer ?? null,
-        canEdit,
-        suggestions: meeting.suggestions.map((s) => {
-            const votes = s.votes.filter((v) => isMember(v.userId));
-            const works = votes.filter((v) => v.answer === "GOING").map((v) => v.user);
-            return {
-                id: s.id,
-                startsAt: s.startsAt,
-                by: s.createdBy,
-                works,
-                doesnt: votes.filter((v) => v.answer === "CANT").map((v) => v.user),
-                yourVote: votes.find((v) => v.userId === yourId)?.answer ?? null,
-                // The person who suggested it, the planner and the club's owner
-                canRemove: s.createdById === yourId || canEdit,
-                everyoneWorks: isEveryone(members, works),
-            };
-        }),
-    };
-}
 
 // Checks the date and time. Gives back an error, or the date
 function readStartsAt(value: unknown) {

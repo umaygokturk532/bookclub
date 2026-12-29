@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "@/components/ThemeToggle";
+import MyMeetingsButton from "@/components/calendar/MyMeetingsButton";
 import UserAvatar from "@/components/UserAvatar";
 
 function Navbar() {
@@ -41,6 +42,8 @@ function Navbar() {
                 </Link>
 
                 <div className="flex items-center gap-2">
+                    {/* "My meetings", only when you're logged in */}
+                    {session && <MyMeetingsButton />}
                     <ThemeToggle />
 
                     {isPending ? null : session ? (

@@ -3,10 +3,12 @@ import { Link, useParams } from "react-router";
 import { ArrowLeft, Calendar } from "lucide-react";
 import ClubActions from "@/components/clubs/ClubActions";
 import ClubMembers from "@/components/clubs/ClubMembers";
+import CalendarView from "@/components/calendar/CalendarView";
 import WhatsNew from "@/components/clubs/WhatsNew";
 import BookshelvesSection from "@/components/dashboard/BookshelvesSection";
 import { getClub } from "@/lib/clubs";
 import GreenCheck from "@/components/meetings/GreenCheck";
+import { useMeetingEvent } from "@/lib/meeting-events";
 import { formatMeetingTime } from "@/lib/meetings";
 import { useActivity } from "@/lib/use-activity";
 import type { ClubDetails } from "@/types/club";
@@ -29,6 +31,14 @@ function ClubPage() {
             .then(setClub)
             .catch((err: Error) => setError(err.message));
     }, [id]);
+
+    // A meeting changed (in the calendar or "My meetings"): the "Next meeting" line loads again.
+    // If that fails, the old line just stays
+    useMeetingEvent("meetings-changed", () => {
+        getClub(id!)
+            .then(setClub)
+            .catch(() => {});
+    });
 
     return (
         <div className="mx-auto max-w-6xl px-6 pt-8 pb-24">
@@ -100,6 +110,8 @@ function ClubPage() {
                             note="These shelves belong to the club. Only the club's books are here, and every member sees them. A book moves to Finished when everyone has finished it."
                             clubId={club.id}
                             clubName={club.name}
+                            // The club's calendar, after "Reading together" and before the bookshelves
+                            afterReadingTogether={<CalendarView clubId={club.id} />}
                         />
                     </div>
                 </>

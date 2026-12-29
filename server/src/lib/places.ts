@@ -34,20 +34,31 @@ function median(numbers: number[]) {
 // with comments that have the same total number of chapters. Gives back a function:
 // the known chapters for one total
 export async function getKnownChapters(bookId: string) {
-    const rows = await prisma.comment.findMany({
-        where: { bookId, placeUnit: "CHAPTERS", placePercent: { not: null } },
-        select: { placeNumber: true, placeTotal: true, placePercent: true },
-    });
+    return (await getKnownChaptersForBooks([bookId]))(bookId);
+}
 
-    return (total: number | null): ChapterMap => {
-        const answers = new Map<number, number[]>();
-        for (const row of rows) {
-            if (row.placeTotal !== total || row.placeNumber === null || row.placePercent === null) continue;
-            answers.set(row.placeNumber, [...(answers.get(row.placeNumber) ?? []), row.placePercent]);
-        }
-        // More than one answer for a chapter: the middle one
-        return new Map([...answers].map(([chapter, percents]) => [chapter, median(percents)]));
-    };
+// The same for many books at once, with one query (for the calendar).
+// Gives back a function: the known chapters of one book, for one total
+export async function getKnownChaptersForBooks(bookIds: string[]) {
+    const rows =
+        bookIds.length === 0
+            ? []
+            : await prisma.comment.findMany({
+                  where: { bookId: { in: bookIds }, placeUnit: "CHAPTERS", placePercent: { not: null } },
+                  select: { bookId: true, placeNumber: true, placeTotal: true, placePercent: true },
+              });
+
+    return (bookId: string) =>
+        (total: number | null): ChapterMap => {
+            const answers = new Map<number, number[]>();
+            for (const row of rows) {
+                if (row.bookId !== bookId || row.placeTotal !== total) continue;
+                if (row.placeNumber === null || row.placePercent === null) continue;
+                answers.set(row.placeNumber, [...(answers.get(row.placeNumber) ?? []), row.placePercent]);
+            }
+            // More than one answer for a chapter: the middle one
+            return new Map([...answers].map(([chapter, percents]) => [chapter, median(percents)]));
+        };
 }
 
 // Your own copy of the book and the known chapters, for showing places in your own unit

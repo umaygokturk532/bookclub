@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import AddBookModal from "@/components/books/AddBookModal";
 import FinishedModal from "@/components/books/FinishedModal";
 import ReadingTogether from "@/components/clubs/ReadingTogether";
@@ -39,12 +39,14 @@ interface BookshelvesSectionProps {
     clubId?: string;
     // For the celebration: "Everyone in [club name] finished it"
     clubName?: string;
+    // Only on a club's page: shown after "Reading together" and before the bookshelves
+    afterReadingTogether?: ReactNode;
     // Runs after a book was added, moved or removed, or progress was saved,
     // so the dashboard can update the reading goal and the club cards
     onChange?: () => void;
 }
 
-function BookshelvesSection({ title, note, clubId, clubName, onChange }: BookshelvesSectionProps) {
+function BookshelvesSection({ title, note, clubId, clubName, afterReadingTogether, onChange }: BookshelvesSectionProps) {
     // null means we're still waiting for the server
     const [books, setBooks] = useState<MyBook[] | null>(null);
     const [hasError, setHasError] = useState(false);
@@ -221,6 +223,7 @@ function BookshelvesSection({ title, note, clubId, clubName, onChange }: Bookshe
     return (
         <>
             {clubId && books && <ReadingTogether books={books} clubId={clubId} />}
+            {afterReadingTogether}
             <DashboardSection
                 title={title}
                 action={

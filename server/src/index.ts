@@ -4,6 +4,7 @@ import { toNodeHandler } from "better-auth/node";
 import { auth } from "./lib/auth.js";
 import { requireAuth } from "./middleware/requireAuth.js";
 import { booksRouter } from "./routes/books.js";
+import { calendarRouter } from "./routes/calendar.js";
 import { clubsRouter } from "./routes/clubs.js";
 import { goalsRouter } from "./routes/goals.js";
 import { shelfRouter } from "./routes/shelf.js";
@@ -33,6 +34,9 @@ app.use("/api/clubs", clubsRouter);
 app.use("/api/shelf", shelfRouter);
 
 app.use("/api/goals", goalsRouter);
+
+// The calendar: the meetings of all your clubs
+app.use("/api/meetings", calendarRouter);
 
 // Error handler: catches any error thrown in a route (must be LAST)
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {

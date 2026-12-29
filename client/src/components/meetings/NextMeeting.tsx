@@ -57,6 +57,7 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
                 ? await createMeeting(clubId, bookId, input)
                 : await updateMeeting(clubId, bookId, editing.id, input);
         state.saveMeeting(saved);
+        state.changed();
         setEditing(null);
     }
 
@@ -64,6 +65,7 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
         if (!cancelling) return;
         await cancelMeeting(clubId, bookId, cancelling.id);
         state.removeMeeting(cancelling.id);
+        state.changed();
         setCancelling(null);
         // The list closes when there's nothing more in it
         if (more.length <= 1) setShowAll(false);
@@ -72,18 +74,21 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
     async function handleSuggest(startsAt: string) {
         if (!suggestingFor) return;
         state.saveMeeting(await suggestTime(clubId, bookId, suggestingFor.id, startsAt));
+        state.changed();
         setSuggestingFor(null);
     }
 
     async function handleUse() {
         if (!using) return;
         state.saveMeeting(await moveToSuggestedTime(clubId, bookId, using.meeting.id, using.suggestion.id));
+        state.changed();
         setUsing(null);
     }
 
     async function handleRemove() {
         if (!removing) return;
         state.saveMeeting(await removeSuggestion(clubId, bookId, removing.meeting.id, removing.suggestion.id));
+        state.changed();
         setRemoving(null);
     }
 

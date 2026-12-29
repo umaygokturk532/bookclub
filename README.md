@@ -34,7 +34,7 @@ Highlight Club is a full-stack web app for book clubs. Members create a group, i
 - A page for each book in every club, with comments, reply chains and spoiler protection
 - Reactions on comments, and alerts for new comments and reactions
 - Comments shown on your progress bar, like a timeline
-- Meetings for each book, with answers, suggested times and alerts
+- Meetings for each book, with answers, suggested times, alerts and a calendar for each club and for you
 
 **Coming next**
 - A chat for each book

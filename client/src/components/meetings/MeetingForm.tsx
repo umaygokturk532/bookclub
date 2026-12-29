@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import Modal from "@/components/Modal";
 import UnitSelect from "@/components/books/UnitSelect";
 import type { StartPlace } from "@/components/comments/CommentForm";
@@ -33,11 +33,18 @@ interface MeetingFormProps {
     // Throws if it didn't work. Then we show the error and keep what you typed
     onSave: (input: MeetingInput) => Promise<void>;
     onClose: () => void;
+    // A new meeting on this day, at 19:00. Leave out for a week from today
+    initialDay?: Date;
+    // Extra fields at the top, for example choosing the club and the book in the calendar
+    extraFields?: ReactNode;
+    // Only the form, without its own Modal: the calendar shows it inside its own frame,
+    // so a Modal never opens on top of another one
+    bare?: boolean;
 }
 
 // The form for planning a meeting or changing one, in a Modal
-function MeetingForm({ meeting, getStartPlace, onSave, onClose }: MeetingFormProps) {
-    const startDate = meeting ? new Date(meeting.startsAt) : getFirstMeetingDate();
+function MeetingForm({ meeting, getStartPlace, onSave, onClose, initialDay, extraFields, bare = false }: MeetingFormProps) {
+    const startDate = meeting ? new Date(meeting.startsAt) : getFirstMeetingDate(initialDay);
     const [date, setDate] = useState(toDateValue(startDate));
     const [time, setTime] = useState(toTimeValue(startDate));
     const [location, setLocation] = useState(meeting?.location ?? "");
@@ -114,99 +121,105 @@ function MeetingForm({ meeting, getStartPlace, onSave, onClose }: MeetingFormPro
         }
     }
 
-    return (
-        <Modal title={meeting ? "Change the meeting" : "Plan a meeting"} onClose={onClose}>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="meeting-date">Date</Label>
-                        <Input
-                            id="meeting-date"
-                            type="date"
-                            value={date}
-                            onChange={(e) => setDate(e.target.value)}
-                            className={fieldClass}
-                        />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                        <Label htmlFor="meeting-time">Time</Label>
-                        <Input
-                            id="meeting-time"
-                            type="time"
-                            value={time}
-                            onChange={(e) => setTime(e.target.value)}
-                            className={fieldClass}
-                        />
-                    </div>
-                </div>
-                {timeChanged && (
-                    <p className="-mt-2 text-xs text-muted-foreground">
-                        A new date or time clears everyone's answers, because people may not be free any more.
-                    </p>
-                )}
-
+    const form = (
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            {extraFields}
+            <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="meeting-location">Where? (optional)</Label>
+                    <Label htmlFor="meeting-date">Date</Label>
                     <Input
-                        id="meeting-location"
-                        value={location}
-                        onChange={(e) => setLocation(e.target.value)}
-                        placeholder="A place or a video call link"
-                        autoComplete="off"
-                        className="h-9"
+                        id="meeting-date"
+                        type="date"
+                        value={date}
+                        onChange={(e) => setDate(e.target.value)}
+                        className={fieldClass}
                     />
                 </div>
-
                 <div className="flex flex-col gap-1.5">
-                    <span id="meeting-read-label" className="text-sm font-medium">
-                        Read up to (optional)
-                    </span>
-                    {/* The same dropdown and number fields as comments */}
-                    <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-labelledby="meeting-read-label">
-                        <UnitSelect
-                            label="Read up to"
-                            value={unit}
-                            options={placeOptions}
-                            onChange={handleUnitChange}
-                            className="rounded-lg border-border"
+                    <Label htmlFor="meeting-time">Time</Label>
+                    <Input
+                        id="meeting-time"
+                        type="time"
+                        value={time}
+                        onChange={(e) => setTime(e.target.value)}
+                        className={fieldClass}
+                    />
+                </div>
+            </div>
+            {timeChanged && (
+                <p className="-mt-2 text-xs text-muted-foreground">
+                    A new date or time clears everyone's answers, because people may not be free any more.
+                </p>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+                <Label htmlFor="meeting-location">Where? (optional)</Label>
+                <Input
+                    id="meeting-location"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="A place or a video call link"
+                    autoComplete="off"
+                    className="h-9"
+                />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+                <span id="meeting-read-label" className="text-sm font-medium">
+                    Read up to (optional)
+                </span>
+                {/* The same dropdown and number fields as comments */}
+                <div className="flex flex-wrap items-center gap-2 text-sm" role="group" aria-labelledby="meeting-read-label">
+                    <UnitSelect
+                        label="Read up to"
+                        value={unit}
+                        options={placeOptions}
+                        onChange={handleUnitChange}
+                        className="rounded-lg border-border"
+                    />
+                    {unit !== "NONE" && (
+                        <Input
+                            value={number}
+                            onChange={(e) => setNumber(e.target.value)}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            aria-label={unit === "PERCENT" ? "Percent" : unit === "PAGES" ? "Page" : "Chapter"}
+                            className="h-9 w-20 text-center"
                         />
-                        {unit !== "NONE" && (
+                    )}
+                    {unit !== "NONE" && unit !== "PERCENT" && !knownTotal && (
+                        <>
+                            <span aria-hidden="true">of</span>
                             <Input
-                                value={number}
-                                onChange={(e) => setNumber(e.target.value)}
+                                value={total}
+                                onChange={(e) => setTotal(e.target.value)}
                                 inputMode="numeric"
                                 autoComplete="off"
-                                aria-label={unit === "PERCENT" ? "Percent" : unit === "PAGES" ? "Page" : "Chapter"}
+                                aria-label={unit === "PAGES" ? "Pages in your book" : "Chapters in your book"}
                                 className="h-9 w-20 text-center"
                             />
-                        )}
-                        {unit !== "NONE" && unit !== "PERCENT" && !knownTotal && (
-                            <>
-                                <span aria-hidden="true">of</span>
-                                <Input
-                                    value={total}
-                                    onChange={(e) => setTotal(e.target.value)}
-                                    inputMode="numeric"
-                                    autoComplete="off"
-                                    aria-label={unit === "PAGES" ? "Pages in your book" : "Chapters in your book"}
-                                    className="h-9 w-20 text-center"
-                                />
-                            </>
-                        )}
-                    </div>
+                        </>
+                    )}
                 </div>
+            </div>
 
-                {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && <p className="text-sm text-destructive">{error}</p>}
 
-                <div className="flex justify-end gap-2">
-                    <Button type="button" size="lg" variant="ghost" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" size="lg" disabled={saving}>
-                        {saving ? "Saving..." : meeting ? "Save changes" : "Plan meeting"}
-                    </Button>
-                </div>
-            </form>
+            <div className="flex justify-end gap-2">
+                <Button type="button" size="lg" variant="ghost" onClick={onClose}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="lg" disabled={saving}>
+                    {saving ? "Saving..." : meeting ? "Save changes" : "Plan meeting"}
+                </Button>
+            </div>
+        </form>
+    );
+
+    if (bare) return form;
+    return (
+        <Modal title={meeting ? "Change the meeting" : "Plan a meeting"} onClose={onClose}>
+            {form}
         </Modal>
     );
 }

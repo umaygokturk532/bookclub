@@ -98,6 +98,14 @@ export async function getUnseenNoticeIds(userId: string, clubId: string, bookId:
     return notices.map((n) => n.id);
 }
 
+// Opening one meeting marks its alerts as seen, only your own
+export function markMeetingNoticesSeen(userId: string, meetingId: string) {
+    return prisma.meetingNotice.updateMany({
+        where: { userId, meetingId, seenAt: null },
+        data: { seenAt: new Date() },
+    });
+}
+
 // Marks alerts as seen, but only your own
 export function markNoticesSeen(userId: string, ids: string[]) {
     return prisma.meetingNotice.updateMany({
