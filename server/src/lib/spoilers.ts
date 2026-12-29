@@ -9,6 +9,9 @@ export interface KnownChapters {
 
 const noChapters: KnownChapters = { forComment: new Map(), forReader: new Map() };
 
+// A comment with its place, for the rule below
+type PlacedComment = Pick<Comment, "userId" | "placeUnit" | "placeNumber" | "placeTotal" | "placePercent">;
+
 // THE SPOILER RULE. Can this reader see this comment? Every comment goes through here
 // before the server sends it.
 // - A comment without a place is open for everyone.
@@ -24,15 +27,22 @@ const noChapters: KnownChapters = { forComment: new Map(), forReader: new Map() 
 //   number / total. Your own chapter uses the known percent, else number / total.
 // - If we can't work it out, for example because a total is missing, it stays hidden.
 export function canSeeComment(
-    comment: Pick<Comment, "userId" | "placeUnit" | "placeNumber" | "placeTotal" | "placePercent">,
+    comment: PlacedComment,
     readerId: string,
     copy: ReaderCopy | null,
     known: KnownChapters = noChapters
 ) {
+    if (comment.userId === readerId) return true;
+    return hasReachedComment(comment, copy, known);
+}
+
+// Has the reader reached the comment's place? The spoiler rule above without the exception for
+// your own comments: your own comment further in the book is still ahead of you. The timeline on
+// the progress bar uses it, so it always agrees with what's hidden
+export function hasReachedComment(comment: PlacedComment, copy: ReaderCopy | null, known: KnownChapters = noChapters) {
     const { placeUnit, placeNumber, placeTotal } = comment;
 
     if (placeUnit === null || placeNumber === null) return true;
-    if (comment.userId === readerId) return true;
     if (!copy || copy.shelf === "TO_READ") return false;
     if (copy.shelf === "FINISHED") return true;
 

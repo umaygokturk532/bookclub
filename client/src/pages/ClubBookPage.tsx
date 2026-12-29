@@ -5,7 +5,9 @@ import BookHeader from "@/components/books/BookHeader";
 import FinishedModal from "@/components/books/FinishedModal";
 import { MemberProgressList } from "@/components/clubs/MemberProgress";
 import Discussion from "@/components/comments/Discussion";
+import ProgressTimeline from "@/components/comments/ProgressTimeline";
 import { getClubBook } from "@/lib/books";
+import { useDiscussion } from "@/lib/use-discussion";
 import type { ClubBookDetails, MyBook, Progress } from "@/types/book";
 
 // What we loaded, and for which club and book. When the address changes,
@@ -33,6 +35,8 @@ function ClubBookPage() {
     // Goes up when your progress changes, so the discussion loads again and opens
     // the comments you've now reached
     const [refreshKey, setRefreshKey] = useState(0);
+    // The comments, loaded once and shared by the discussion and the timeline on the bar
+    const discussion = useDiscussion(id!, bookId!, refreshKey);
 
     // Only what belongs to the club and book in the address
     const current = loaded?.key === key ? loaded : null;
@@ -86,6 +90,27 @@ function ClubBookPage() {
 
     const yourCopy = book ? getYourCopy(book) : null;
 
+    // The comments on your progress bar, like a timeline. Only once you've started, and only
+    // when the comments have loaded and have marks. An older server doesn't send hasReached:
+    // then there are no marks, and the simple bar shows
+    function getTimeline() {
+        const comments = discussion.comments;
+        if (!yourCopy || yourCopy.shelf === "TO_READ" || !comments) return undefined;
+        const hasMarks = comments.some((c) => c.place && c.sortPercent != null && c.hasReached !== undefined);
+        if (!hasMarks) return undefined;
+
+        return (percent: number) => (
+            <ProgressTimeline
+                percent={percent}
+                finished={yourCopy.shelf === "FINISHED"}
+                comments={comments}
+                newIds={discussion.newIds}
+                revealed={discussion.revealed}
+                onJump={(commentId) => discussion.showComment(commentId, true)}
+            />
+        );
+    }
+
     // ?? "": until the book has loaded we don't know the club's name
     const clubName = book?.clubName ?? "";
 
@@ -112,6 +137,7 @@ function ClubBookPage() {
                         yourCopy={yourCopy}
                         onProgress={handleProgress}
                         onChange={reload}
+                        renderBar={getTimeline()}
                     />
                     {/* Wide screens: Discussion on the left (2 of 3 columns), Members' progress on
                         the right. Phones: Members' progress first, so it comes first in the code too,
@@ -134,7 +160,7 @@ function ClubBookPage() {
                                 bookId={book.id}
                                 book={book}
                                 yourCopy={yourCopy}
-                                refreshKey={refreshKey}
+                                discussion={discussion}
                                 knownChapters={book.knownChapters}
                             />
                         </div>

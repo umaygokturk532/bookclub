@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation } from "react-router";
 import CommentForm, { type StartPlace } from "@/components/comments/CommentForm";
 import CommentItem from "@/components/comments/CommentItem";
 import UnitSelect from "@/components/books/UnitSelect";
 import { Button } from "@/components/ui/button";
-import { getComments, markCommentsSeen, postComment } from "@/lib/comments";
+import { postComment } from "@/lib/comments";
 import { describeProgress, getEmptyProgress } from "@/lib/progress";
-import { reactionKey } from "@/lib/reactions";
 import {
     commentOrders,
     getSavedCommentOrder,
@@ -15,7 +14,8 @@ import {
     type CommentOrder,
 } from "@/lib/sort-comments";
 import type { KnownChapter, MyBook, ProgressUnit } from "@/types/book";
-import type { BookComment, CommentPlace } from "@/types/comment";
+import type { CommentPlace } from "@/types/comment";
+import type { DiscussionState } from "@/lib/use-discussion";
 
 const PAGE_SIZE = 20;
 
@@ -26,9 +26,8 @@ interface DiscussionProps {
     book: MyBook;
     // YOUR OWN copy, or null if it isn't on your shelves. It decides where the write box starts
     yourCopy: MyBook | null;
-    // Goes up after you save progress, start or finish the book, so we load the comments again
-    // and the ones you've now reached open by themselves
-    refreshKey: number;
+    // The comments, loaded once for the page and shared with the progress bar (useDiscussion)
+    discussion: DiscussionState;
     // Where chapters are, for your own total number of chapters. ?? []: an older server
     knownChapters?: KnownChapter[];
 }
@@ -50,95 +49,15 @@ function getMyPercent(yourCopy: MyBook | null, knownChapters: KnownChapter[]) {
 }
 
 // The club's discussion of a book: a write box, then the comments in the order you picked
-function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters = [] }: DiscussionProps) {
+function Discussion({ clubId, bookId, book, yourCopy, discussion, knownChapters = [] }: DiscussionProps) {
     const { hash } = useLocation();
     // Coming from "What's new" (#discussion) starts with the newest, so you see the new ones.
     // That doesn't change the order you saved
     const [order, setOrder] = useState<CommentOrder>(() =>
         hash === "#discussion" ? "Newest first" : getSavedCommentOrder()
     );
-    // Comments you posted on this page. They always show, wherever they are in the order
-    const [yourNewIds, setYourNewIds] = useState<string[]>([]);
-    // The comment to scroll to after it's on the screen
-    const [scrollToId, setScrollToId] = useState<string | null>(null);
-    // null means we're still waiting for the server
-    const [comments, setComments] = useState<BookComment[] | null>(null);
-    const [error, setError] = useState("");
     const [shown, setShown] = useState(PAGE_SIZE);
-    // Comments you chose to see with "Show anyway". Only kept until you leave the page
-    const [revealed, setRevealed] = useState<Record<string, BookComment>>({});
-    // Comments and replies that were new when you opened the page. They keep their "New" pill
-    // until you leave, also after we mark them as seen and load the comments again
-    const [newIds, setNewIds] = useState<Set<string>>(new Set());
-    // The newest time in the list the server sent. Only this is used to mark comments as seen,
-    // never the time of something you just posted, so comments from others that arrived in the
-    // meantime still count as new
-    const [loadedUpTo, setLoadedUpTo] = useState<string | null>(null);
-
-    // Loading again replaces the list but never empties it first, so the boxes you're typing
-    // in, open reply boxes and opened replies stay as they are
-    const loadComments = useCallback(() => {
-        return getComments(clubId, bookId)
-            .then((data) => {
-                setComments(data);
-                setError("");
-                // latestAt also covers replies to hidden comments. ISO times sort like dates
-                const times = data.flatMap((c) => [
-                    c.latestAt ?? c.createdAt,
-                    ...(c.replies ?? []).map((r) => r.createdAt),
-                ]);
-                setLoadedUpTo(times.sort().at(-1) ?? null);
-                setNewIds((current) => {
-                    const ids = new Set(current);
-                    for (const comment of data) {
-                        // A hidden comment with new replies gets the pill too
-                        if (comment.isNew || comment.hasNewReplies) ids.add(comment.id);
-                        for (const reply of comment.replies ?? []) {
-                            if (reply.isNew) ids.add(reply.id);
-                        }
-                        // New reactions on your own comments and replies, one emoji at a time
-                        for (const item of [comment, ...(comment.replies ?? [])]) {
-                            for (const reaction of item.reactions ?? []) {
-                                if (reaction.isNew) ids.add(reactionKey(item.id, reaction.emoji));
-                            }
-                        }
-                    }
-                    return ids;
-                });
-            })
-            .catch((err: Error) => setError(err.message));
-    }, [clubId, bookId]);
-
-    useEffect(() => {
-        loadComments();
-    }, [loadComments, refreshKey]);
-
-    // Coming back to the tab loads the comments again, so you see what others wrote meanwhile
-    useEffect(() => {
-        function handleVisible() {
-            if (document.visibilityState === "visible") loadComments();
-        }
-        document.addEventListener("visibilitychange", handleVisible);
-        return () => document.removeEventListener("visibilitychange", handleVisible);
-    }, [loadComments]);
-
-    // After the server's list is on the screen, tell the server you've seen it, up to its newest
-    // comment. Not while the tab is in the background: then we wait until you come back
-    useEffect(() => {
-        if (!loadedUpTo) return;
-        const seenAt = loadedUpTo;
-
-        function markSeen() {
-            if (document.visibilityState !== "visible") return;
-            document.removeEventListener("visibilitychange", markSeen);
-            // If it fails, the comments just stay new for next time
-            markCommentsSeen(clubId, bookId, seenAt).catch(() => {});
-        }
-
-        markSeen();
-        document.addEventListener("visibilitychange", markSeen);
-        return () => document.removeEventListener("visibilitychange", markSeen);
-    }, [loadedUpTo, clubId, bookId]);
+    const { comments, error, revealed, newIds, pinnedIds, highlightId, loadComments } = discussion;
 
     const notStarted = !yourCopy || yourCopy.shelf === "TO_READ";
     const myPercent = getMyPercent(yourCopy, knownChapters);
@@ -152,16 +71,6 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters 
         setOrder(newOrder);
         saveCommentOrder(newOrder);
     }
-
-    // Scroll softly to a comment you just posted, once it's on the screen.
-    // No animation with "reduce motion"
-    useEffect(() => {
-        if (!scrollToId) return;
-        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document
-            .getElementById(`comment-${scrollToId}`)
-            ?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
-    }, [scrollToId]);
 
     // The numbers to fill in when you pick a unit, from your own copy.
     // A finished book is at the end, whatever was saved before
@@ -182,18 +91,10 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters 
 
     async function handlePost(text: string, place: CommentPlace | null) {
         const comment = await postComment(clubId, bookId, { text, place });
-        setComments((current) => [comment, ...(current ?? [])]);
         // It always shows, also if it belongs far down the list, and we scroll to it
-        setYourNewIds((ids) => [...ids, comment.id]);
-        setScrollToId(comment.id);
+        discussion.addComment(comment);
         // Also load what others wrote in the meantime. They get the "New" pill
         loadComments();
-    }
-
-    // Changes one comment, in the list and in the ones you revealed
-    function updateComment(id: string, change: (comment: BookComment) => BookComment) {
-        setComments((current) => current?.map((c) => (c.id === id ? change(c) : c)) ?? null);
-        setRevealed((current) => (current[id] ? { ...current, [id]: change(current[id]) } : current));
     }
 
     function renderComments() {
@@ -224,7 +125,7 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters 
         // The first ones in your order, plus the ones you just posted. Changing the order keeps
         // every comment's open boxes and text, because each one keeps its key
         const sorted = sortComments(comments, shownOrder, myPercent);
-        const visible = sorted.filter((c, index) => index < shown || yourNewIds.includes(c.id));
+        const visible = sorted.filter((c, index) => index < shown || pinnedIds.includes(c.id));
 
         return (
             <>
@@ -241,11 +142,10 @@ function Discussion({ clubId, bookId, book, yourCopy, refreshKey, knownChapters 
                             onReplyPosted={loadComments}
                             getStartPlace={getStartPlace}
                             knownChapters={knownChapters}
-                            onReveal={(full) => setRevealed((current) => ({ ...current, [comment.id]: full }))}
-                            onUpdate={(change) => updateComment(comment.id, change)}
-                            onRemove={() =>
-                                setComments((current) => current?.filter((c) => c.id !== comment.id) ?? null)
-                            }
+                            isHighlighted={highlightId === comment.id}
+                            onReveal={discussion.reveal}
+                            onUpdate={(change) => discussion.updateComment(comment.id, change)}
+                            onRemove={() => discussion.removeComment(comment.id)}
                         />
                     ))}
                 </ul>

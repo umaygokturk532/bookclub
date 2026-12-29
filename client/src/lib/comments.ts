@@ -64,6 +64,15 @@ export function describePlace(place: CommentPlace) {
     return `${place.unit === "PAGES" ? "page" : "chapter"} ${place.number}`;
 }
 
+// The place to show: in your own unit from the server, or as it was written if an older
+// server doesn't send that. "Page 144", "About page 112", "The end"
+export function getPlaceText(place: CommentPlace | null, readerPlace?: { text: string } | null) {
+    if (readerPlace) return readerPlace.text;
+    if (!place) return "";
+    const text = describePlace(place);
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 const timeFormat = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
 // "just now", "5 minutes ago", "2 hours ago", "yesterday", "3 days ago", then a date like "3 Dec"

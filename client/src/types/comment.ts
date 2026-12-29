@@ -65,6 +65,9 @@ export interface BookComment extends Omit<CommentReply, "text" | "replyToId"> {
     readerPlace?: ReaderPlace | null;
     // How far into the book it is, as an exact percent, only for sorting
     sortPercent?: number | null;
+    // You've reached its place (or it's behind you). For the timeline on your progress bar.
+    // Optional, because an older server doesn't send it: then the bar shows no marks
+    hasReached?: boolean;
     // A reply in the chain is new. Also sent for hidden comments, without saying anything else
     hasNewReplies?: boolean;
     text?: string;

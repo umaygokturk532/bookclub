@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import ReadingProgress from "@/components/books/ReadingProgress";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import { Button } from "@/components/ui/button";
@@ -33,11 +33,14 @@ interface BookHeaderProps {
     // After starting or finishing: the page loads the book again. finished is true after
     // finishing a book you were reading, so the page can celebrate
     onChange: (finished: boolean) => Promise<void>;
+    // Only on a club's page: draws the bar with the comments on it (the timeline).
+    // Gets the filled percent. Without it, or when it gives back null, the simple bar shows
+    renderBar?: (percent: number) => ReactNode;
 }
 
 // The top card on both book pages. All its buttons change only YOUR OWN copy,
 // so they use your own shelf routes, also on a club's page
-function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange }: BookHeaderProps) {
+function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBar }: BookHeaderProps) {
     const [isUpdating, setIsUpdating] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -94,9 +97,11 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange }: BookHe
 
         // A finished book is always at 100%. We never show its old page, chapter or percent
         if (yourCopy.shelf === "FINISHED") {
+            const timeline = renderBar?.(100);
+            // The timeline is taller (room for bubbles), so the text goes to its bottom, next to the bar
             return (
-                <div className="flex items-center gap-3">
-                    <div className="h-2 flex-1 rounded-full bg-primary" aria-hidden="true" />
+                <div className={`flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
+                    {timeline ?? <div className="h-2 flex-1 rounded-full bg-primary" aria-hidden="true" />}
                     <span className="text-sm text-muted-foreground">
                         100% · Finished{finishedAt && ` on ${formatDate(finishedAt)}`}
                     </span>
@@ -107,18 +112,21 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange }: BookHe
         // Reading now. A book you've just added has no progress yet
         const progress = yourCopy.progress ?? getEmptyProgress(book.pageCount);
         const { percent } = describeProgress(progress);
+        const timeline = renderBar?.(percent);
 
         return (
             <>
                 <p className="text-sm">{describeYourPlace(progress)}</p>
-                <div className="mt-2 flex items-center gap-3">
+                <div className={`mt-2 flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
                     {/* The text says the percent, so screen readers skip the bar */}
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-                        <div
-                            className="h-full rounded-full bg-primary transition-[width] duration-500"
-                            style={{ width: `${percent}%` }}
-                        />
-                    </div>
+                    {timeline ?? (
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+                            <div
+                                className="h-full rounded-full bg-primary transition-[width] duration-500"
+                                style={{ width: `${percent}%` }}
+                            />
+                        </div>
+                    )}
                     <span className="text-sm text-muted-foreground">{percent}%</span>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-3">

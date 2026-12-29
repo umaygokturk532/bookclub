@@ -124,6 +124,8 @@ interface CommentItemProps {
     getStartPlace: (unit: ProgressUnit) => StartPlace;
     // Where chapters are, for editing a chapter comment
     knownChapters: KnownChapter[];
+    // Jumped to from the progress bar: a soft background for about 2 seconds
+    isHighlighted?: boolean;
     // After "Show it": the comment with its text, until you leave the page
     onReveal: (comment: BookComment) => void;
     // Changes this comment in the list, for example after a new reply
@@ -141,6 +143,7 @@ function CommentItem({
     onReplyPosted,
     getStartPlace,
     knownChapters,
+    isHighlighted = false,
     onReveal,
     onUpdate,
     onRemove,
@@ -518,7 +521,14 @@ function CommentItem({
 
     return (
         // The id lets the discussion scroll to a comment you just posted
-        <li id={`comment-${comment.id}`} className="border-t border-border py-6">
+        <li
+            id={`comment-${comment.id}`}
+            // The highlight is a soft background, with a ring of the same colour so it reaches a
+            // bit past the text on both sides without moving anything
+            className={`border-t border-border py-6 transition-[background-color,box-shadow] duration-700 motion-reduce:transition-none ${
+                isHighlighted ? "bg-primary/10 ring-[12px] ring-primary/10" : ""
+            }`}
+        >
             {isEditing ? (
                 <>
                     {/* The same box as writing, in the same place */}

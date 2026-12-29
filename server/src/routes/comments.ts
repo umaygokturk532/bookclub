@@ -10,7 +10,7 @@ import {
     getSortPercent,
     type ReaderCopy,
 } from "../lib/places.js";
-import { canSeeComment } from "../lib/spoilers.js";
+import { canSeeComment, hasReachedComment } from "../lib/spoilers.js";
 
 const MAX_TEXT_LENGTH = 2000;
 
@@ -73,12 +73,14 @@ function getKnown(comment: Reply, { copy, knownOf }: ReaderContext) {
 // The place in the reader's own unit, and an exact percent for sorting. Both null without a place
 function getPlaceInfo(comment: Reply, context: ReaderContext) {
     const place = toPlace(comment);
-    if (!place) return { readerPlace: null, sortPercent: null };
+    if (!place) return { readerPlace: null, sortPercent: null, hasReached: true };
 
     const known = getKnown(comment, context);
     return {
         readerPlace: describeForReader(place, context.copy as ReaderCopy | null, known.forComment, known.forReader),
         sortPercent: getSortPercent(place, known.forComment),
+        // For the timeline on your progress bar: behind you (or where you are), or ahead
+        hasReached: hasReachedComment(comment, context.copy, known),
     };
 }
 
