@@ -35,7 +35,9 @@ interface BookHeaderProps {
     onChange: (finished: boolean) => Promise<void>;
     // Only on a club's page: draws the bar with the comments on it (the timeline).
     // Gets the filled percent. Without it, or when it gives back null, the simple bar shows
-    renderBar?: (percent: number) => ReactNode;
+    // It also gets the text next to the bar ("45%"), and puts it there itself, so the text stays
+    // next to the bar when the timeline has space above or below it
+    renderBar?: (percent: number, label: string) => ReactNode;
     // Only on a club's page: "Next meeting". On the right on wide screens, under the progress on phones
     aside?: ReactNode;
 }
@@ -104,26 +106,25 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBa
         const isFinished = yourCopy.shelf === "FINISHED";
         const progress = yourCopy.progress ?? getEmptyProgress(book.pageCount);
         const percent = isFinished ? 100 : describeProgress(progress).percent;
-        const timeline = renderBar?.(percent);
+        const label = isFinished ? `100% · Finished${finishedAt ? ` on ${formatDate(finishedAt)}` : ""}` : `${percent}%`;
+        const timeline = renderBar?.(percent, label);
 
         return (
             <>
                 {isFinished ? null : <p className="mb-2 text-sm">{describeYourPlace(progress)}</p>}
-                {/* The timeline is taller (room for bubbles), so the text goes to its bottom, next to the bar.
-                    The text says the percent, so screen readers skip the bar */}
-                <div className={`flex gap-3 ${timeline ? "items-end" : "items-center"}`}>
-                    {timeline ?? (
+                {/* The text says the percent, so screen readers skip the bar. On a club's page the
+                    timeline draws the bar and the text itself */}
+                {timeline ?? (
+                    <div className="flex items-center gap-3">
                         <div className="h-2 flex-1 overflow-hidden rounded-full bg-secondary" aria-hidden="true">
                             <div
                                 className="h-full rounded-full bg-primary transition-[width] duration-500"
                                 style={{ width: `${percent}%` }}
                             />
                         </div>
-                    )}
-                    <span className="text-sm text-muted-foreground">
-                        {isFinished ? `100% · Finished${finishedAt ? ` on ${formatDate(finishedAt)}` : ""}` : `${percent}%`}
-                    </span>
-                </div>
+                        <span className="text-sm text-muted-foreground">{label}</span>
+                    </div>
+                )}
                 {isFinished ? null : (
                     <>
                         <div className="mt-4 flex flex-wrap gap-3">

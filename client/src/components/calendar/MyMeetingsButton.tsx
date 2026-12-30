@@ -12,7 +12,8 @@ function MyMeetingsButton() {
     const buttonRef = useRef<HTMLButtonElement>(null);
     // A small dot when there's meeting news you haven't seen
     const activity = useActivity();
-    const hasNews = activity.some((item) => (item.meetings?.count ?? 0) > 0);
+    // Also an open poll that needs you
+    const hasNews = activity.some((item) => (item.meetings?.count ?? 0) > 0 || item.poll);
 
     return (
         <>

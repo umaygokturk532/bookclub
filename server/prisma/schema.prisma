@@ -24,6 +24,7 @@ model Book {
   visits     DiscussionVisit[]
   meetings   Meeting[]
   notices    MeetingNotice[]
+  polls      MeetingPoll[]
 }
 
 enum Shelf {
@@ -99,6 +100,9 @@ model User {
   // Meeting alerts this person gets, and the ones about what they did
   notices       MeetingNotice[]         @relation("NoticeFor")
   noticesMade   MeetingNotice[]         @relation("NoticeBy")
+  pollsMade     MeetingPoll[]
+  pollVotes     MeetingPollVote[]
+  pollReplies   MeetingPollReply[]
 
   @@unique([email])
   @@map("user")
@@ -170,6 +174,7 @@ model Club {
   visits      DiscussionVisit[]
   meetings    Meeting[]
   notices     MeetingNotice[]
+  polls       MeetingPoll[]
 }
 
 // Connects a user to a club: one row for each person in each club
@@ -403,4 +408,67 @@ model MeetingNotice {
 
   @@index([userId, seenAt])
   @@index([meetingId])
+}
+
+// "Find a time together": the planner picks some days and times, every member marks which ones
+// work, and the best one becomes a normal meeting. At most one for each book in a club
+model MeetingPoll {
+  id           String              @id @default(cuid())
+  location     String?
+  // "Read up to", the same kind of place as a meeting's
+  placeUnit    ProgressUnit?
+  placeNumber  Int?
+  placeTotal   Int?
+  placePercent Int?
+  createdAt    DateTime            @default(now())
+  clubId       String
+  club         Club                @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  bookId       String
+  book         Book                @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  // Empty if that person deleted their account. The poll stays
+  createdById  String?
+  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  options      MeetingPollOption[]
+  replies      MeetingPollReply[]
+
+  @@unique([clubId, bookId])
+}
+
+// One possible time in a poll
+model MeetingPollOption {
+  id       String            @id @default(cuid())
+  startsAt DateTime
+  pollId   String
+  poll     MeetingPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes    MeetingPollVote[]
+
+  @@unique([pollId, startsAt])
+}
+
+enum PollAnswer {
+  WORKS
+  IF_NEEDED
+}
+
+// One member's mark on one time: works, or if needed. No mark means it doesn't work
+model MeetingPollVote {
+  id       String            @id @default(cuid())
+  answer   PollAnswer
+  optionId String
+  option   MeetingPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, userId])
+}
+
+// This person has answered the poll, also if no time works for them
+model MeetingPollReply {
+  id     String      @id @default(cuid())
+  pollId String
+  poll   MeetingPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  userId String
+  user   User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
 }

@@ -1,5 +1,13 @@
 import type { Prisma } from "../generated/prisma/client.js";
-import { describeForReader, getDistanceForReader, type ChapterMap, type ReaderCopy } from "./places.js";
+import {
+    describeForReader,
+    getDistanceForReader,
+    getReaderPercent,
+    getSortPercent,
+    type ChapterMap,
+    type CommentPlace,
+    type ReaderCopy,
+} from "./places.js";
 import { prisma } from "./prisma.js";
 
 // How a meeting is sent to the browser. The book page's routes and the calendar both use this,
@@ -11,6 +19,8 @@ export const person = { select: { id: true, name: true, image: true } } as const
 // A meeting with its answers and its suggestions. Suggestions in the past aren't loaded
 export function withDetails() {
     return {
+        // Who planned it: only id, name and image
+        createdBy: person,
         answers: { include: { user: person } },
         suggestions: {
             where: { startsAt: { gt: new Date() } },
@@ -37,6 +47,21 @@ export async function getMembers(clubId: string): Promise<Person[]> {
 // Everyone can when every current member said yes, and the club has at least 2 members
 function isEveryone(members: Person[], yes: Person[]) {
     return members.length >= 2 && members.every((m) => yes.some((p) => p.id === m.id));
+}
+
+// The reading goal for the progress bar and the goal block: its exact percent in the book, and
+// how far you are on the way to it (0 to 1). progress is null if we don't know where you are.
+// "Reached" uses the same rule as getDistanceForReader, so they always agree
+function getGoal(place: CommentPlace, copy: ReaderCopy | null, forPlace: ChapterMap, forReader: ChapterMap) {
+    const percent = getSortPercent(place, forPlace);
+    const distance = getDistanceForReader(place, copy, forPlace, forReader);
+    if (distance?.reached) return { percent, progress: 1 };
+    if (!copy || copy.shelf === "TO_READ") return { percent, progress: null };
+
+    const readerPercent = getReaderPercent(copy, forReader);
+    if (readerPercent === null) return { percent, progress: null };
+    // Not reached yet, so never quite full
+    return { percent, progress: percent > 0 ? Math.min(0.99, readerPercent / percent) : 1 };
 }
 
 // What we send for a meeting: who's going, who can't and who hasn't answered, your own answer,
@@ -74,6 +99,10 @@ export function toMeeting(
         place,
         readerPlace: place && known ? describeForReader(place, copy, known.forPlace, known.forReader) : null,
         distance: place && known ? getDistanceForReader(place, copy, known.forPlace, known.forReader) : null,
+        // For the reading goal block and the flag on the progress bar
+        goal: place && known ? getGoal(place, copy, known.forPlace, known.forReader) : null,
+        // null when that person deleted their account or left the club
+        plannedBy: meeting.createdBy && isMember(meeting.createdBy.id) ? meeting.createdBy : null,
         going,
         cant,
         noAnswer: members.filter((m) => !answers.some((a) => a.userId === m.id)),

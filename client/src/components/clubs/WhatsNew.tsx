@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Calendar } from "lucide-react";
+import { Calendar, CalendarSearch } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { getBookStyle } from "@/components/dashboard/book-style";
 import DashboardSection from "@/components/dashboard/DashboardSection";
@@ -88,8 +88,9 @@ function WhatsNew({ activity }: WhatsNewProps) {
             hasComments: item.count > 0 && item.writers?.length > 0,
             hasReactions: (item.reactions?.count ?? 0) > 0 && (item.reactions?.people?.length ?? 0) > 0,
             meetingLines: describeMeetingNotices(item.meetings?.notices ?? []),
+            poll: item.poll ?? null,
         }))
-        .filter((item) => item.hasComments || item.hasReactions || item.meetingLines.length > 0);
+        .filter((item) => item.hasComments || item.hasReactions || item.meetingLines.length > 0 || item.poll);
     if (items.length === 0) return null;
 
     return (
@@ -102,7 +103,7 @@ function WhatsNew({ activity }: WhatsNewProps) {
                             top of the page when there's only meeting news */}
                         <Link
                             to={`/clubs/${item.clubId}/books/${item.bookId}${
-                                item.hasComments || item.hasReactions ? "#discussion" : ""
+                                item.poll ? "#find-a-time" : item.hasComments || item.hasReactions ? "#discussion" : ""
                             }`}
                             className="flex h-full gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground transition hover:border-primary"
                         >
@@ -143,6 +144,33 @@ function WhatsNew({ activity }: WhatsNewProps) {
                                         )}
                                     </p>
                                 )}
+                                {/* A poll that needs you. The card then opens the book's page with it open */}
+                                {item.poll && (
+                                    <p
+                                        className={`flex gap-1.5 text-sm leading-snug ${
+                                            item.hasComments || item.hasReactions ? "mt-1" : ""
+                                        }`}
+                                    >
+                                        <CalendarSearch
+                                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                        <span className="min-w-0">
+                                            {item.poll.readyToSet ? (
+                                                <>
+                                                    Everyone answered. Set the meeting for{" "}
+                                                    <span className="font-semibold break-words">{item.title}</span>.
+                                                </>
+                                            ) : (
+                                                <>
+                                                    {item.poll.createdBy?.name ?? "Someone"} wants to find a time for{" "}
+                                                    <span className="font-semibold break-words">{item.title}</span>. When
+                                                    are you free?
+                                                </>
+                                            )}
+                                        </span>
+                                    </p>
+                                )}
                                 {item.meetingLines.length > 0 && (
                                     <ul
                                         className={`flex flex-col gap-0.5 text-sm leading-snug ${
@@ -158,7 +186,7 @@ function WhatsNew({ activity }: WhatsNewProps) {
                                                 <span className="min-w-0">
                                                     {line}
                                                     {/* Without other news, the title isn't on the card yet */}
-                                                    {i === 0 && !item.hasComments && !item.hasReactions && (
+                                                    {i === 0 && !item.hasComments && !item.hasReactions && !item.poll && (
                                                         <>
                                                             {" "}
                                                             · <span className="font-semibold break-words">{item.title}</span>

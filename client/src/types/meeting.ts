@@ -51,6 +51,11 @@ export interface Meeting {
     everyoneGoing?: boolean;
     // Other times, soonest first. Ones in the past aren't sent
     suggestions?: MeetingSuggestion[];
+    // The reading goal: its exact percent in the book, and how far you are on the way to it
+    // (0 to 1, null if we don't know where you are). null without a goal
+    goal?: { percent: number; progress: number | null } | null;
+    // Who planned it. null: they deleted their account or left the club
+    plannedBy?: MeetingPerson | null;
 }
 
 // A meeting in the calendar: the same as on the book page, with its club and book

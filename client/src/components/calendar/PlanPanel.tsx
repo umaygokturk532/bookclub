@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import MeetingForm from "@/components/meetings/MeetingForm";
+import PlanChoice from "@/components/polls/PlanChoice";
+import PollForm from "@/components/polls/PollForm";
 import { Label } from "@/components/ui/label";
 import type { PanelFrame } from "@/components/calendar/MeetingPanel";
 import { getShelfBooks } from "@/lib/books";
 import { getClubs } from "@/lib/clubs";
 import { announce } from "@/lib/meeting-events";
 import { createMeeting } from "@/lib/meetings";
+import { createPoll } from "@/lib/polls";
 import { getStartPlace } from "@/lib/progress";
-import type { MyBook, ShelfName } from "@/types/book";
+import type { MyBook, ProgressUnit, ShelfName } from "@/types/book";
 
 // Reading now first, then To be read, then Finished
 const shelfOrder: Record<ShelfName, number> = { READING: 0, TO_READ: 1, FINISHED: 2 };
@@ -29,11 +32,15 @@ interface PlanPanelProps {
     day?: Date;
     frame: PanelFrame;
     onClose: () => void;
+    // false on an older server without "find a time": then only the normal form
+    canPoll?: boolean;
 }
 
 // Planning a meeting from the calendar: the same form as on the book's page, plus the book
 // (and in "My meetings" first the club)
-function PlanPanel({ clubId: fixedClubId, day, frame, onClose }: PlanPanelProps) {
+function PlanPanel({ clubId: fixedClubId, day, frame, onClose, canPoll = true }: PlanPanelProps) {
+    // The two choices first, then the normal form or the "find a time" form
+    const [mode, setMode] = useState<"choose" | "time" | "poll">(canPoll ? "choose" : "time");
     const [clubs, setClubs] = useState<{ id: string; name: string }[] | null>(fixedClubId ? [] : null);
     const [clubId, setClubId] = useState(fixedClubId ?? "");
     const [books, setBooks] = useState<MyBook[] | null>(null);
@@ -124,19 +131,51 @@ function PlanPanel({ clubId: fixedClubId, day, frame, onClose }: PlanPanelProps)
         </>
     );
 
+    const startPlace = (unit: ProgressUnit) =>
+        book ? getStartPlace(getYourCopy(book), book.pageCount, unit) : { number: null, total: null };
+
+    // Shown in red by the forms, like their other errors
+    function checkChoice() {
+        if (!clubId) throw new Error("Choose a club first.");
+        if (!bookId) throw new Error("Choose a book first.");
+    }
+
+    // First the two choices. Without polls (an older server) straight to the normal form
+    if (mode === "choose") {
+        return frame(
+            "Plan a meeting",
+            <PlanChoice onKnowTime={() => setMode("time")} onFindTime={() => setMode("poll")} />
+        );
+    }
+
+    if (mode === "poll") {
+        return frame(
+            "Find a time together",
+            <PollForm
+                bare
+                extraFields={fields}
+                getStartPlace={startPlace}
+                onSave={async (input) => {
+                    checkChoice();
+                    // If the club already finds a time for this book, the server says so in red
+                    await createPoll(clubId, bookId, input);
+                    announce("meetings-changed");
+                    onClose();
+                }}
+                onClose={onClose}
+            />
+        );
+    }
+
     return frame(
         "Plan a meeting",
         <MeetingForm
             bare
             initialDay={day}
             extraFields={fields}
-            getStartPlace={(unit) =>
-                book ? getStartPlace(getYourCopy(book), book.pageCount, unit) : { number: null, total: null }
-            }
+            getStartPlace={startPlace}
             onSave={async (input) => {
-                // Shown in red by the form, like its other errors
-                if (!clubId) throw new Error("Choose a club first.");
-                if (!bookId) throw new Error("Choose a book first.");
+                checkChoice();
                 await createMeeting(clubId, bookId, input);
                 announce("meetings-changed");
                 onClose();

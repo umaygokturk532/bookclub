@@ -22,7 +22,7 @@ export async function getSeenSince(userId: string, clubId: string, bookId: strin
 export async function getActivity(userId: string) {
     const memberships = await prisma.membership.findMany({
         where: { userId },
-        select: { clubId: true, joinedAt: true },
+        select: { clubId: true, joinedAt: true, role: true },
     });
     const clubIds = memberships.map((m) => m.clubId);
 
@@ -103,21 +103,61 @@ export async function getActivity(userId: string) {
         },
     });
 
+    // Open "find a time" polls, worked out from the tables, without alerts: they stay until you
+    // answer or the time is set. Two queries for all clubs
+    const [polls, allMembers] = await Promise.all([
+        prisma.meetingPoll.findMany({
+            where: { clubId: { in: clubIds } },
+            include: {
+                createdBy: { select: { id: true, name: true } },
+                replies: { select: { userId: true } },
+                options: {
+                    where: { startsAt: { gt: new Date() } },
+                    select: { votes: { select: { userId: true } } },
+                },
+            },
+        }),
+        prisma.membership.findMany({ where: { clubId: { in: clubIds } }, select: { clubId: true, userId: true } }),
+    ]);
+
+    // What a poll means for you: answer it, or (planner and owner) set the meeting
+    function getPollNews(clubId: string, bookId: string) {
+        const poll = polls.find((p) => p.clubId === clubId && p.bookId === bookId);
+        if (!poll) return null;
+
+        const memberIds = allMembers.filter((m) => m.clubId === clubId).map((m) => m.userId);
+        const isOwner = memberships.some((m) => m.clubId === clubId && m.role === "OWNER");
+        const canSet = poll.createdById === userId || isOwner;
+        const everyoneAnswered = memberIds.every((id) => poll.replies.some((r) => r.userId === id));
+        const timeForEveryone =
+            memberIds.length >= 2 &&
+            poll.options.some((o) => memberIds.every((id) => o.votes.some((v) => v.userId === id)));
+
+        const needsYourAnswer = !poll.replies.some((r) => r.userId === userId);
+        const readyToSet = canSet && poll.options.length > 0 && (everyoneAnswered || timeForEveryone);
+        if (!needsYourAnswer && !readyToSet) return null;
+        // Only the name of the person who started it, never emails
+        return { needsYourAnswer, readyToSet, createdBy: poll.createdBy ? { name: poll.createdBy.name } : null };
+    }
+
     const items = clubBooks.flatMap(({ clubId, book }) => {
         const bookComments = comments.filter((c) => c.clubId === clubId && c.bookId === book.id);
         const bookReactions = reactions.filter(
             (r) => r.comment.clubId === clubId && r.comment.bookId === book.id
         );
         const bookNotices = notices.filter((n) => n.clubId === clubId && n.bookId === book.id);
-        if (bookComments.length === 0 && bookReactions.length === 0 && bookNotices.length === 0) return [];
+        const poll = getPollNews(clubId, book.id);
+        if (bookComments.length === 0 && bookReactions.length === 0 && bookNotices.length === 0 && !poll) return [];
 
         // Each person once, the most recent writer first
         const writers = bookComments
             .map((c) => c.user)
             .filter((user, index, all) => all.findIndex((u) => u.id === user.id) === index);
 
-        // The newest comment, reaction or meeting alert
-        const times = [bookComments[0]?.createdAt, bookReactions[0]?.createdAt, bookNotices[0]?.createdAt].filter(
+        // The newest comment, reaction, meeting alert or poll
+        // A poll counts from when it was started
+        const pollStarted = poll ? polls.find((p) => p.clubId === clubId && p.bookId === book.id)?.createdAt : undefined;
+        const times = [bookComments[0]?.createdAt, bookReactions[0]?.createdAt, bookNotices[0]?.createdAt, pollStarted].filter(
             (time): time is Date => time !== undefined
         );
         const latestAt = new Date(Math.max(...times.map((time) => time.getTime())));
@@ -133,6 +173,8 @@ export async function getActivity(userId: string) {
                 latestAt,
                 writers,
                 // Meeting alerts, newest first. null without any
+                // "When are you free?" or "Set the meeting". null without either
+                poll,
                 meetings:
                     bookNotices.length === 0
                         ? null

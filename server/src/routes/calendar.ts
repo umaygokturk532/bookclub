@@ -95,6 +95,39 @@ calendarRouter.get("/", async (req, res) => {
     );
 });
 
+// GET /api/meetings/polls?clubId=... — the open "find a time" polls of your clubs (or one club),
+// only for books on the clubs' shelves. Only what the calendar's small rows need
+calendarRouter.get("/polls", async (req, res) => {
+    const userId = req.user!.id;
+    const clubId = typeof req.query.clubId === "string" ? req.query.clubId : null;
+
+    const memberships = await prisma.membership.findMany({
+        where: { userId, ...(clubId ? { clubId } : {}) },
+        select: { clubId: true },
+    });
+    const clubIds = memberships.map((m) => m.clubId);
+
+    const [polls, clubBooks] = await Promise.all([
+        prisma.meetingPoll.findMany({
+            where: { clubId: { in: clubIds } },
+            orderBy: { createdAt: "asc" },
+            include: {
+                club: { select: { id: true, name: true } },
+                book: { select: { id: true, title: true, coverUrl: true } },
+                replies: { where: { userId }, select: { userId: true } },
+            },
+        }),
+        prisma.clubBook.findMany({ where: { clubId: { in: clubIds } }, select: { clubId: true, bookId: true } }),
+    ]);
+    const onShelves = new Set(clubBooks.map((cb) => `${cb.clubId}/${cb.bookId}`));
+
+    res.json(
+        polls
+            .filter((p) => onShelves.has(`${p.clubId}/${p.bookId}`))
+            .map((p) => ({ id: p.id, club: p.club, book: p.book, youAnswered: p.replies.length > 0 }))
+    );
+});
+
 // PUT /api/meetings/:meetingId/notices/seen — opening a meeting in the calendar marks its
 // alerts as seen. Only your own
 calendarRouter.put("/:meetingId/notices/seen", async (req, res) => {

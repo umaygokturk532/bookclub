@@ -6,6 +6,13 @@ import type { StartPlace } from "@/components/comments/CommentForm";
 import MeetingDetails from "@/components/meetings/MeetingDetails";
 import MeetingForm from "@/components/meetings/MeetingForm";
 import SuggestTimeForm from "@/components/meetings/SuggestTimeForm";
+import PlanChoice from "@/components/polls/PlanChoice";
+import PollCard from "@/components/polls/PollCard";
+import PollDialog from "@/components/polls/PollDialog";
+import PollForm from "@/components/polls/PollForm";
+import { announce } from "@/lib/meeting-events";
+import { createPoll } from "@/lib/polls";
+import type { PollState } from "@/lib/use-poll";
 import { Button } from "@/components/ui/button";
 import {
     cancelMeeting,
@@ -31,10 +38,14 @@ interface NextMeetingProps {
     state: MeetingsState;
     // The totals from your own copy, for "read up to"
     getStartPlace: (unit: ProgressUnit) => StartPlace;
+    // "Find a time together", from usePoll. Leave out to only plan the normal way
+    pollState?: PollState;
+    // Coming from "What's new" (#find-a-time): the poll opens right away
+    openPollAtStart?: boolean;
 }
 
 // "Next meeting" in the top card of a club's book page, with the form, cancelling and the rest
-function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps) {
+function NextMeeting({ clubId, bookId, state, getStartPlace, pollState, openPollAtStart = false }: NextMeetingProps) {
     const { meetings, answerErrors, answer, vote } = state;
     // The form: "new", a meeting to change, or closed
     const [editing, setEditing] = useState<Meeting | "new" | null>(null);
@@ -45,6 +56,13 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
     // A suggested time to move the meeting to, or to remove. Both ask first
     const [using, setUsing] = useState<{ meeting: Meeting; suggestion: MeetingSuggestion } | null>(null);
     const [removing, setRemoving] = useState<{ meeting: Meeting; suggestion: MeetingSuggestion } | null>(null);
+    // Planning: first the two choices, then the normal form or the "find a time" form
+    const [planning, setPlanning] = useState<"choose" | "time" | "poll" | null>(null);
+    // The poll's answers. It opens by itself when you come from "What's new"
+    const [pollOpen, setPollOpen] = useState(openPollAtStart);
+    const poll = pollState?.poll ?? null;
+    // An older server without polls: only the normal way
+    const canPoll = pollState?.supported ?? false;
 
     // Couldn't be loaded, or an older server: nothing at all
     if (!meetings) return null;
@@ -59,6 +77,23 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
         state.saveMeeting(saved);
         state.changed();
         setEditing(null);
+        setPlanning(null);
+    }
+
+    // "Plan a meeting": the two choices, or straight to the form without polls
+    function startPlanning() {
+        if (canPoll) setPlanning("choose");
+        else setEditing("new");
+    }
+
+    // "Find a time together": there's at most one, so an open one opens instead
+    function findTime() {
+        if (poll) {
+            setPlanning(null);
+            setPollOpen(true);
+        } else {
+            setPlanning("poll");
+        }
     }
 
     async function handleCancel() {
@@ -124,18 +159,69 @@ function NextMeeting({ clubId, bookId, state, getStartPlace }: NextMeetingProps)
                                 {more.length === 1 ? "1 more meeting" : `${more.length} more meetings`}
                             </button>
                         )}
-                        <button type="button" className={textButton} onClick={() => setEditing("new")}>
+                        <button type="button" className={textButton} onClick={startPlanning}>
                             Add another
                         </button>
                     </div>
                 </>
+            ) : poll ? (
+                // No meeting yet, but the club is finding a time: only the poll, below
+                <button type="button" className={`${textButton} -ml-1.5`} onClick={startPlanning}>
+                    Plan a meeting
+                </button>
             ) : (
                 <>
                     <p className="text-sm text-muted-foreground">No meeting planned</p>
-                    <Button size="lg" variant="outline" className="mt-2" onClick={() => setEditing("new")}>
+                    <Button size="lg" variant="outline" className="mt-2" onClick={startPlanning}>
                         Plan a meeting
                     </Button>
                 </>
+            )}
+
+            {/* The open poll stands here too, under the meeting if there is one */}
+            {poll && (
+                <div className="mt-4 border-t border-border pt-4">
+                    <PollCard poll={poll} onOpen={() => setPollOpen(true)} />
+                </div>
+            )}
+
+            {planning && (
+                <Modal
+                    title={planning === "poll" ? "Find a time together" : "Plan a meeting"}
+                    onClose={() => setPlanning(null)}
+                >
+                    {planning === "choose" && <PlanChoice onKnowTime={() => setPlanning("time")} onFindTime={findTime} />}
+                    {planning === "time" && (
+                        <MeetingForm bare getStartPlace={getStartPlace} onSave={handleSave} onClose={() => setPlanning(null)} />
+                    )}
+                    {planning === "poll" && (
+                        <PollForm
+                            bare
+                            getStartPlace={getStartPlace}
+                            onSave={async (input) => {
+                                pollState?.setPoll(await createPoll(clubId, bookId, input));
+                                announce("meetings-changed");
+                                setPlanning(null);
+                            }}
+                            onClose={() => setPlanning(null)}
+                        />
+                    )}
+                </Modal>
+            )}
+
+            {pollOpen && poll && (
+                <PollDialog
+                    clubId={clubId}
+                    bookId={bookId}
+                    poll={poll}
+                    getStartPlace={getStartPlace}
+                    onPollChange={(fresh) => pollState?.setPoll(fresh)}
+                    onMeetingSet={(meeting) => {
+                        state.saveMeeting(meeting);
+                        pollState?.setPoll(null);
+                    }}
+                    onClose={() => setPollOpen(false)}
+                />
             )}
 
             {showAll && more.length > 0 && (

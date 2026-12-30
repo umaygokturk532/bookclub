@@ -91,4 +91,7 @@ export interface BookActivity {
     reactions?: ReactionActivity | null;
     // Unseen meeting alerts, newest first. null without any. Optional for older servers
     meetings?: { count: number; notices: MeetingNotice[] } | null;
+    // An open "find a time" poll that needs you: answer it, or (planner and owner) set the
+    // meeting. It stays until you answer or the time is set. null without. Optional for older servers
+    poll?: { needsYourAnswer: boolean; readyToSet: boolean; createdBy: { name: string } | null } | null;
 }

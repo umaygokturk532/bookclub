@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Check, MapPin } from "lucide-react";
+import { CalendarX, Check, MapPin, Pencil } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
+import { Button } from "@/components/ui/button";
 import GreenCheck from "@/components/meetings/GreenCheck";
+import MeetingGoal from "@/components/meetings/MeetingGoal";
 import { authClient } from "@/lib/auth-client";
-import { formatMeetingTime } from "@/lib/meetings";
-import type { Meeting, MeetingAnswer, MeetingDistance, MeetingPerson, MeetingSuggestion } from "@/types/meeting";
+import { describeDistance, formatMeetingTime } from "@/lib/meetings";
+import type { Meeting, MeetingAnswer, MeetingPerson, MeetingSuggestion } from "@/types/meeting";
 
 const MAX_AVATARS = 5;
 
@@ -19,12 +21,6 @@ function joinNames(people: MeetingPerson[]) {
     return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-// "52 pages to go", "3 chapters to go" or "12% to go"
-function describeDistance(distance: Extract<MeetingDistance, { reached: false }>) {
-    if (distance.unit === "PERCENT") return `${distance.left}% to go`;
-    const word = distance.unit === "PAGES" ? "page" : "chapter";
-    return `${distance.left} ${word}${distance.left === 1 ? "" : "s"} to go`;
-}
 
 // Up to 5 small overlapping pictures
 function Avatars({ people }: { people: MeetingPerson[] }) {
@@ -101,6 +97,12 @@ function MeetingDetails({
 }: MeetingDetailsProps) {
     const { data: session } = authClient.useSession();
     const [showWho, setShowWho] = useState(false);
+    // "Planned by Ada", "Planned by you", or "a former member" if they left or deleted their account
+    const plannerName = !meeting.plannedBy
+        ? "a former member"
+        : meeting.plannedBy.id === session?.user.id
+          ? "you"
+          : meeting.plannedBy.name;
     // Only a web address becomes a link. Everything else is plain text
     const isLink = meeting.location !== null && /^https?:\/\//i.test(meeting.location);
     const readUpTo = meeting.readerPlace?.text;
@@ -174,6 +176,10 @@ function MeetingDetails({
             <p className="font-medium">
                 <time dateTime={meeting.startsAt}>{formatMeetingTime(meeting.startsAt)}</time>
             </p>
+            {/* undefined: an older server, then we leave it out */}
+            {meeting.plannedBy !== undefined && (
+                <p className="text-xs text-muted-foreground">Planned by {plannerName}</p>
+            )}
 
             {meeting.location && (
                 <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
@@ -193,7 +199,9 @@ function MeetingDetails({
                 </p>
             )}
 
-            {readUpTo && (
+            {/* The reading goal block. An older server doesn't send goal: then the old short text */}
+            {meeting.goal !== undefined && <MeetingGoal meeting={meeting} />}
+            {meeting.goal === undefined && readUpTo && (
                 <div className="mt-2 text-sm">
                     {/* "About page 210" becomes "Read up to about page 210" */}
                     <p>Read up to {readUpTo.replace(/^./, (letter) => letter.toLowerCase())}</p>
@@ -248,6 +256,14 @@ function MeetingDetails({
             </div>
             {showWho && (
                 <div className="mt-1 flex flex-col gap-3">
+                    {/* Who can change it, for everyone who can't */}
+                    {!meeting.canEdit && meeting.plannedBy !== undefined && (
+                        <p className="text-xs text-muted-foreground">
+                            {meeting.plannedBy
+                                ? `Only ${meeting.plannedBy.name} or the club's owner can change this meeting.`
+                                : "Only the club's owner can change this meeting."}
+                        </p>
+                    )}
                     {groups.map((group) => (
                         <div key={group.title}>
                             <p className="mb-1 text-xs font-semibold">
@@ -275,14 +291,17 @@ function MeetingDetails({
                 </div>
             )}
 
+            {/* Two small outline buttons, easy to see and tap. Only for the planner and the owner */}
             {meeting.canEdit && (
-                <div className="mt-2 -ml-1.5 flex flex-wrap">
-                    <button type="button" className={textButton} onClick={onEdit}>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" onClick={onEdit}>
+                        <Pencil aria-hidden="true" />
                         Edit
-                    </button>
-                    <button type="button" className={textButton} onClick={onCancel}>
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={onCancel}>
+                        <CalendarX aria-hidden="true" />
                         Cancel meeting
-                    </button>
+                    </Button>
                 </div>
             )}
         </div>

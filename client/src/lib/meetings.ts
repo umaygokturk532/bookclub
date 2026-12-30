@@ -197,3 +197,10 @@ export function withVote<T extends Meeting>(meeting: T, suggestion: MeetingSugge
     };
     return { ...meeting, suggestions: meeting.suggestions?.map((s) => (s.id === suggestion.id ? changed : s)) };
 }
+
+// "52 pages to go", "3 chapters to go" or "12% to go"
+export function describeDistance(distance: { left: number; unit: "PAGES" | "CHAPTERS" | "PERCENT" }) {
+    if (distance.unit === "PERCENT") return `${distance.left}% to go`;
+    const word = distance.unit === "PAGES" ? "page" : "chapter";
+    return `${distance.left} ${word}${distance.left === 1 ? "" : "s"} to go`;
+}

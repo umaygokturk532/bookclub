@@ -3,7 +3,9 @@ import { ApiError } from "@/lib/api";
 import { addDays, dayKey, getMonthDays, getWeekStart, startOfMonth } from "@/lib/calendar";
 import { useMeetingEvent } from "@/lib/meeting-events";
 import { getCalendarMeetings, isOver, MEETING_LENGTH_MS } from "@/lib/meetings";
+import { getCalendarPolls } from "@/lib/polls";
 import type { CalendarMeeting } from "@/types/meeting";
+import type { CalendarPoll } from "@/types/poll";
 
 // How many meetings "Coming up" shows
 const COMING_UP = 5;
@@ -22,6 +24,10 @@ export function useCalendar(clubId?: string) {
     const [error, setError] = useState("");
     // An older server doesn't have the calendar
     const [unsupported, setUnsupported] = useState(false);
+    // Open "find a time" polls. They aren't in the month, because nothing is decided yet
+    const [polls, setPolls] = useState<CalendarPoll[]>([]);
+    // An older server doesn't have polls: then only the normal way to plan
+    const [canPoll, setCanPoll] = useState(true);
 
     const days = getMonthDays(month, weekStart);
     const monthKey = dayKey(month);
@@ -56,14 +62,28 @@ export function useCalendar(clubId?: string) {
         loadMonth();
     }, [loadMonth]);
 
+    const loadPolls = useCallback(() => {
+        getCalendarPolls(clubId)
+            .then((list) => setPolls(Array.isArray(list) ? list : []))
+            .catch((err) => {
+                setPolls([]);
+                if (err instanceof ApiError && err.status === 404) setCanPoll(false);
+            });
+    }, [clubId]);
+
     useEffect(() => {
         loadUpcoming();
     }, [loadUpcoming]);
+
+    useEffect(() => {
+        loadPolls();
+    }, [loadPolls]);
 
     // Loads everything again. After any change here or somewhere else on the page
     function reload() {
         loadMonth();
         loadUpcoming();
+        loadPolls();
     }
     useMeetingEvent("meetings-changed", reload);
 
@@ -76,6 +96,8 @@ export function useCalendar(clubId?: string) {
         meetings: loaded?.meetings ?? null,
         isLoading: loaded?.key !== monthKey,
         upcoming,
+        polls,
+        canPoll,
         error,
         unsupported,
         reload,

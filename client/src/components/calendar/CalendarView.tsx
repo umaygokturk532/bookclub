@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { Link } from "react-router";
+import { ArrowLeft, CalendarSearch } from "lucide-react";
 import Modal from "@/components/Modal";
 import MeetingList from "@/components/calendar/MeetingList";
 import MeetingPanel, { type PanelFrame } from "@/components/calendar/MeetingPanel";
 import MonthCalendar from "@/components/calendar/MonthCalendar";
 import PlanPanel from "@/components/calendar/PlanPanel";
 import DashboardSection from "@/components/dashboard/DashboardSection";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { dayKey } from "@/lib/calendar";
 import { formatMeetingTime } from "@/lib/meetings";
 import { useCalendar } from "@/lib/use-calendar";
@@ -70,7 +71,7 @@ function CalendarView({ clubId, inPopup = false, onLeave }: CalendarViewProps) {
                 onGoToBook={onLeave}
             />
         ) : open?.kind === "plan" ? (
-            <PlanPanel clubId={clubId} day={open.day} frame={frame} onClose={close} />
+            <PlanPanel clubId={clubId} day={open.day} frame={frame} onClose={close} canPoll={calendar.canPoll} />
         ) : null;
 
     // In the pop-up, the panel takes the calendar's place
@@ -104,6 +105,28 @@ function CalendarView({ clubId, inPopup = false, onLeave }: CalendarViewProps) {
                 />
             </div>
             <div className="min-w-0">
+                {/* Open "find a time" polls, above the list */}
+                {calendar.polls.length > 0 && (
+                    <ul className="mb-5 flex flex-col gap-2" aria-label="Finding a time">
+                        {calendar.polls.map((poll) => (
+                            <li key={poll.id} className="rounded-lg border border-border p-3">
+                                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                                    <CalendarSearch className="h-3.5 w-3.5" aria-hidden="true" />
+                                    Finding a time
+                                </p>
+                                <p className="mt-0.5 truncate text-sm font-medium">{poll.book.title}</p>
+                                {showClub && <p className="truncate text-xs text-muted-foreground">{poll.club.name}</p>}
+                                <Link
+                                    to={`/clubs/${poll.club.id}/books/${poll.book.id}#find-a-time`}
+                                    onClick={onLeave}
+                                    className={`${buttonVariants({ size: "sm", variant: poll.youAnswered ? "outline" : "default" })} mt-2`}
+                                >
+                                    {poll.youAnswered ? "Change my answers" : "Say when you're free"}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 {selected ? (
                     <MeetingList
                         title={formatMeetingTime(selected.toISOString(), false)}

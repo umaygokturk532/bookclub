@@ -5,12 +5,14 @@ import BookHeader from "@/components/books/BookHeader";
 import FinishedModal from "@/components/books/FinishedModal";
 import { MemberProgressList } from "@/components/clubs/MemberProgress";
 import Discussion from "@/components/comments/Discussion";
-import ProgressTimeline from "@/components/comments/ProgressTimeline";
+import ProgressTimeline, { type TimelineGoal } from "@/components/comments/ProgressTimeline";
 import NextMeeting from "@/components/meetings/NextMeeting";
 import { getClubBook } from "@/lib/books";
+import { describeDistance, formatMeetingTime } from "@/lib/meetings";
 import { getStartPlace } from "@/lib/progress";
 import { useDiscussion } from "@/lib/use-discussion";
 import { useMeetings } from "@/lib/use-meetings";
+import { usePoll } from "@/lib/use-poll";
 import type { ClubBookDetails, MyBook, Progress } from "@/types/book";
 
 // What we loaded, and for which club and book. When the address changes,
@@ -44,6 +46,8 @@ function ClubBookPage() {
     const discussion = useDiscussion(id!, bookId!, refreshKey);
     // The coming meetings. They load again after you save progress, for "52 pages to go"
     const meetings = useMeetings(id!, bookId!, refreshKey);
+    // The open "find a time" poll, if there is one
+    const pollState = usePoll(id!, bookId!);
 
     // Only what belongs to the club and book in the address
     const current = loaded?.key === key ? loaded : null;
@@ -121,13 +125,40 @@ function ClubBookPage() {
     // The comments on your progress bar, like a timeline. Only once you've started, and only
     // when the comments have loaded and have marks. An older server doesn't send hasReached:
     // then there are no marks, and the simple bar shows
-    function getTimeline() {
-        const comments = discussion.comments;
-        if (!yourCopy || yourCopy.shelf === "TO_READ" || !comments) return undefined;
-        const hasMarks = comments.some((c) => c.place && c.sortPercent != null && c.hasReached !== undefined);
-        if (!hasMarks) return undefined;
+    // The next meeting's reading goal, for the finish flag under the bar. null without one, or
+    // when an older server doesn't send the goal
+    function getGoal(): TimelineGoal | null {
+        const next = meetings.meetings?.find((m) => m.goal && m.readerPlace);
+        if (!next?.goal || !next.readerPlace) return null;
 
-        return (percent: number) => (
+        const place = next.readerPlace.text;
+        const day = new Date(next.startsAt).toLocaleDateString("en-GB", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+        });
+        const reached = next.distance?.reached === true;
+        const left = next.distance && !next.distance.reached ? `, ${describeDistance(next.distance)}` : "";
+        return {
+            percent: next.goal.percent,
+            reached,
+            text: `${place} · ${formatMeetingTime(next.startsAt, false)}`,
+            // "Reading goal for Sunday, 10 January: page 210, 52 pages to go."
+            srText: `Reading goal for ${day}: ${place.replace(/^./, (l) => l.toLowerCase())}${reached ? ", you're there" : left}.`,
+        };
+    }
+
+    // The comments and the reading goal on your progress bar, like a timeline. Only once you've
+    // started, and only when there are comment marks or a goal. An older server doesn't send
+    // hasReached or the goal: then the simple bar shows
+    function getTimeline() {
+        if (!yourCopy || yourCopy.shelf === "TO_READ") return undefined;
+        const comments = discussion.comments ?? [];
+        const hasMarks = comments.some((c) => c.place && c.sortPercent != null && c.hasReached !== undefined);
+        const goal = getGoal();
+        if (!hasMarks && !goal) return undefined;
+
+        return (percent: number, label: string) => (
             <ProgressTimeline
                 percent={percent}
                 finished={yourCopy.shelf === "FINISHED"}
@@ -139,6 +170,8 @@ function ClubBookPage() {
                 showKey={refreshKey}
                 isWaiting={discussion.loadedRefreshKey !== refreshKey}
                 onShowEnd={handleShowEnd}
+                label={label}
+                goal={goal}
             />
         );
     }
@@ -178,6 +211,9 @@ function ClubBookPage() {
                                     bookId={book.id}
                                     state={meetings}
                                     getStartPlace={(unit) => getStartPlace(yourCopy, book.pageCount, unit)}
+                                    pollState={pollState}
+                                    // From "What's new": the poll opens right away
+                                    openPollAtStart={hash === "#find-a-time"}
                                 />
                             ) : undefined
                         }

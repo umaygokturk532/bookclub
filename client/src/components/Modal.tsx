@@ -9,6 +9,9 @@ interface ModalProps {
     titleClassName?: string;
     // Changes the box's width, for example for the big "My meetings" calendar
     sizeClassName?: string;
+    // Runs before Escape, the X or a click outside closes it. Give back false to keep it open,
+    // for example to ask first about unsaved changes
+    beforeClose?: () => boolean;
     onClose: () => void;
     children: ReactNode;
 }
@@ -18,6 +21,7 @@ function Modal({
     description,
     titleClassName = "text-xl",
     sizeClassName = "w-[calc(100%-2rem)] max-w-md",
+    beforeClose,
     onClose,
     children,
 }: ModalProps) {
@@ -35,13 +39,19 @@ function Modal({
             ref={dialogRef}
             aria-labelledby={titleId}
             className={`m-auto rounded-xl border border-border bg-card text-card-foreground shadow-2xl backdrop:bg-black/50 ${sizeClassName}`}
+            onCancel={(event) => {
+                // The Escape key
+                if (beforeClose && !beforeClose()) event.preventDefault();
+            }}
             onClose={(event) => {
                 // Runs after the Escape key or dialog.close()
                 if (!event.currentTarget.open) onClose();
             }}
             onMouseDown={(event) => {
                 // A click on the dark area around the box
-                if (event.target === event.currentTarget) event.currentTarget.close();
+                if (event.target === event.currentTarget && (!beforeClose || beforeClose())) {
+                    event.currentTarget.close();
+                }
             }}
         >
             <div className="p-6">
@@ -60,7 +70,9 @@ function Modal({
                     size="icon"
                     className="absolute top-4 right-4"
                     aria-label="Close"
-                    onClick={() => dialogRef.current?.close()}
+                    onClick={() => {
+                        if (!beforeClose || beforeClose()) dialogRef.current?.close();
+                    }}
                 >
                     <X />
                 </Button>

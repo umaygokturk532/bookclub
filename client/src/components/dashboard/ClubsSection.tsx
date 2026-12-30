@@ -86,8 +86,9 @@ function ClubsSection({ onJoined, refreshKey }: ClubsSectionProps) {
                                 0
                             )}
                             // ?? 0: an older server doesn't send meeting news
+                            // A poll that needs you counts as 1, like other meeting news
                             newMeetingNews={clubActivity.reduce(
-                                (sum, item) => sum + (item.meetings?.count ?? 0),
+                                (sum, item) => sum + (item.meetings?.count ?? 0) + (item.poll ? 1 : 0),
                                 0
                             )}
                         />
