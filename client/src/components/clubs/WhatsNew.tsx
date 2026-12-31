@@ -99,11 +99,15 @@ function WhatsNew({ activity }: WhatsNewProps) {
             <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((item) => (
                     <li key={item.bookId}>
-                        {/* The whole card is one link to the book's page: to the discussion, or to the
-                            top of the page when there's only meeting news */}
+                        {/* The whole card is one link to the book's page: the poll opens, or it scrolls to
+                            the discussion, or to the Meetings card when there's only meeting news */}
                         <Link
                             to={`/clubs/${item.clubId}/books/${item.bookId}${
-                                item.poll ? "#find-a-time" : item.hasComments || item.hasReactions ? "#discussion" : ""
+                                item.poll
+                                    ? "#find-a-time"
+                                    : item.hasComments || item.hasReactions
+                                      ? "#discussion"
+                                      : "#meetings"
                             }`}
                             className="flex h-full gap-4 rounded-xl border border-border bg-card p-4 text-card-foreground transition hover:border-primary"
                         >

@@ -11,8 +11,9 @@ import "./progress-timeline.css";
 
 // Room above the bar for the bubbles and their stems
 const BUBBLE_ROOM = 36;
-// Room under the bar for the finish flag and its text
-const FLAG_ROOM = 30;
+// Room under the bar for the finish flag (pole and flag: 24px) and its text under it (16px),
+// minus the 5px of the band that's already under the bar, plus a small gap
+const FLAG_ROOM = 42;
 // Bubbles closer than this (center to center, in pixels) would touch, so they become one
 const BUBBLE_GAP = 30;
 // Lines closer than this would touch

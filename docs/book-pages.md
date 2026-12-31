@@ -20,13 +20,26 @@
 
 ## Club page, wide screens
   <- Club name
-  +-----------------------------------------------------------+
-  | [cover]  Title                          | Next meeting    |
-  |          Author, 320 pages              | Sun, Jan 10     |
-  |          You're on page 144 of 320      | Read to ch. 12  |
-  |          [======-------] 45%            | Going / Can't   |
-  |          [Update progress] [I finished] |                 |
-  +-----------------------------------------------------------+
+  +------------------------------------------------------------------+
+  | [cover]  Title                                                   |
+  |          Author, 320 pages                                       |
+  |          You're on page 144 of 320                               |
+  |          (bubbles)                                               |
+  |          [==========|=====-------------------------]  45%        |
+  |                           |[flag]                                |
+  |                         Page 210 · 6 Jan                         |
+  |          [Update progress] [I finished it]                       |
+  +------------------------------------------------------------------+
+  +------------------------------------------------------------------+
+  | Meetings                        1 more meeting  [Plan a meeting] |
+  | (v) Everyone's in!   | Reading goal        | [Going 2][Can't 0]  |
+  | Tomorrow at 19:00    | About page 721      | (UG)(TE)            |
+  | Planned by Umay      | [=============-]    | See who's coming    |
+  | (pin) place          | 21 pages to go      | [Edit] [Cancel]     |
+  | ---------------------------------------------------------------- |
+  | Find a time   Best so far: Fri, 29 Jan at 19:00   1 of 2 answered |
+  |                                               [Change my answers] |
+  +------------------------------------------------------------------+
   +-----------------------------------+ +---------------------+
   | Discussion                        | | Members' progress   |
   | comments, replies, reactions      | +---------------------+
@@ -34,8 +47,10 @@
   |                                   | | Highlights          |
   |                                   | | a few, "See all 12" |
   +-----------------------------------+ +---------------------+
+- The top card uses the full width: no right column. Comments are bubbles above the bar, the finish flag hangs under it.
+- Meetings is its own full-width card (id="meetings") right under the top card. The next meeting is one low row with three about equal parts (two without a reading goal), gap-6 and thin lines between them; the date is the biggest text (font-serif text-xl font-bold); the goal has no background of its own there. "Everyone's in!" puts the green look around the whole row. "See who's coming" and "Other times" open under the row, side by side. The open poll is one low row under it (or the first row). With no meeting and no poll, the card is one line: "Meetings", "No meeting planned" and the button. In narrow places (More meetings, the calendars) MeetingDetails keeps its stacked look (layout prop).
 - Left column about 2/3, right column about 1/3 (lg:grid-cols-3, left lg:col-span-2).
-- Phones, in this order: top card, next meeting, members' progress, discussion, highlights.
+- Phones, in this order: top card, Meetings (date, goal, answers, then the poll), members' progress, discussion, highlights.
 
 ## My page, wide screens
   <- My bookshelves
@@ -76,7 +91,7 @@
 - Meetings (built): tables Meeting and MeetingAnswer, linked to Club and Book like comments. A meeting has a date and time, an optional place or link (up to 200 characters) and an optional "read up to". Any member can plan one; the person who made it or the club's owner can change or cancel it. A new date or time clears all answers (the form says so). A meeting is over 3 hours after it starts: then it's not shown but stays in the database. The meeting stays if the person who made it deletes their account.
 - In the top card of a club's book page: "Next meeting" on the right (border-l, about 220px) on wide screens, under the progress on phones. It shows "Sun, 10 Jan at 19:00" (or "Today" / "Tomorrow") in my own time zone, the place (a web address becomes "Open the link" in a new tab), "Read up to page 210" in my own unit with "52 pages to go" or "You're there!", Going and Can't buttons with counts (mine with a primary border, names on hover), up to 5 pictures of who's going, Edit and Cancel meeting if allowed, "2 more meetings" in a Modal, and "Add another". Without a meeting: "No meeting planned" and "Plan a meeting". The date text comes from one shared function (formatMeetingTime). The club card and a line under the club's name show the next meeting too.
 - Reading goal: a meeting's "read up to" is its own block between the place and the answers (rounded-lg, bg-secondary/50, p-3): a Flag icon and "Reading goal", the place big in font-serif text-xl font-bold in my own unit, a thin bar from the start of the book to the goal with my place in it, and "52 pages to go" plus "about 6 pages a day" when the meeting is at least 2 days away (rounded up; left out for percent and chapters below 1 a day). Reached: the soft green look with a check and "You're there!". Without my place, only the goal. The server sends goal: { percent, progress } from lib/places.ts; "reached" uses the same rule as before.
-- Finish flag: on the club's book page, the next meeting with a goal is a small checkered flag (inline SVG, theme colours) under my progress bar at its exact percent, with a thin pole and "Page 210 · Sun, 10 Jan" next to it (on the left near the right edge, never leaving the card). Comments stay above the bar. A reached goal is never drawn after my filled part, an unreached one never inside it. When the filled part reaches it during the show, it waves for about a second and turns green with a check (only the colour with reduce motion); already past it or finished: simply green. Not started: no flag. Screen readers hear "Reading goal for Sunday, 10 January: page 210, 52 pages to go."
+- Finish flag: on the club's book page, the next meeting with a goal is a solid checkered flag (about 28 x 20px, white and dark squares, white and green when reached) under my progress bar at its exact percent, on a solid 3px pole from the bar to the bottom of the flag. Near the right edge the flag flies to the left of the pole. Its short text ("Page 721 · 6 Jan", Today / Tomorrow, no "About") is under the flag, centered on the pole and moved sideways just enough to stay inside the bar's width; it's measured again when the check appears. Comments stay above the bar. A reached goal is never drawn after my filled part, an unreached one never inside it. When the filled part reaches it during the show, it waves around the pole for about a second and turns green with a check (only the colour with reduce motion); already past it or finished: simply green. Not started: no flag. Screen readers hear "Reading goal for Sunday, 10 January: page 210, 52 pages to go."
 - Who planned it: "Planned by Ada" / "Planned by you" under the date, or "Planned by a former member" if they left or deleted their account (plannedBy: id, name, image, or null). Edit and Cancel meeting are small outline buttons with Pencil and CalendarX icons, only for the planner and the owner; everyone else sees "Only Ada or the club's owner can change this meeting." in the open "See who's coming" list.
 - Who's coming: only current members count. Under Going / Can't: up to 5 pictures of who's going and "See who's coming", which opens "Going", "Can't make it" and "No answer yet" in the same place (empty groups left out). When every current member is going and the club has at least 2 members (everyoneGoing, worked out on the server), the meeting gets a soft green background and border (--success) with a round green check and "Everyone's in!"; the club card's date and the line on the club's page get the green check too.
 - Suggest another time (tables MeetingSuggestion and MeetingSuggestionVote): after answering Can't, "Suggest another time" opens a small date and time form with the same rules. At most 3 open suggestions per person and meeting; the same time twice or the meeting's own time gives a friendly error. "Other times" shows them soonest first with "Elif's idea", "Works for me" and "Doesn't work" with counts (the suggester starts with "Works for me"; a time that works for every member gets the green check). The suggester, planner or owner can remove one; the planner or owner can "Use this time" (asks first), which moves the meeting in one transaction: "Works for me" becomes Going, "Doesn't work" becomes Can't, everyone else has no answer, and all suggestions are gone. A new date in the normal form also clears suggestions. Past suggestions aren't shown.

@@ -198,6 +198,13 @@ export function withVote<T extends Meeting>(meeting: T, suggestion: MeetingSugge
     return { ...meeting, suggestions: meeting.suggestions?.map((s) => (s.id === suggestion.id ? changed : s)) };
 }
 
+// A short day for the finish flag: "Today", "Tomorrow" or "6 Jan", without the weekday or year
+export function formatShortDay(date: string) {
+    const day = formatMeetingTime(date, false);
+    if (day === "Today" || day === "Tomorrow") return day;
+    return new Date(date).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 // "52 pages to go", "3 chapters to go" or "12% to go"
 export function describeDistance(distance: { left: number; unit: "PAGES" | "CHAPTERS" | "PERCENT" }) {
     if (distance.unit === "PERCENT") return `${distance.left}% to go`;

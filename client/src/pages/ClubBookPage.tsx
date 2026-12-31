@@ -6,9 +6,9 @@ import FinishedModal from "@/components/books/FinishedModal";
 import { MemberProgressList } from "@/components/clubs/MemberProgress";
 import Discussion from "@/components/comments/Discussion";
 import ProgressTimeline, { type TimelineGoal } from "@/components/comments/ProgressTimeline";
-import NextMeeting from "@/components/meetings/NextMeeting";
+import MeetingsCard from "@/components/meetings/MeetingsCard";
 import { getClubBook } from "@/lib/books";
-import { describeDistance, formatMeetingTime } from "@/lib/meetings";
+import { describeDistance, formatShortDay } from "@/lib/meetings";
 import { getStartPlace } from "@/lib/progress";
 import { useDiscussion } from "@/lib/use-discussion";
 import { useMeetings } from "@/lib/use-meetings";
@@ -21,6 +21,12 @@ interface Loaded {
     key: string;
     book?: ClubBookDetails;
     error?: string;
+}
+
+// "About page 721" becomes "Page 721", and "Chapter 12 · about page 151" becomes "Chapter 12"
+function shortenPlace(place: string) {
+    const short = place.split(" · ")[0].replace(/^About /, "");
+    return short.charAt(0).toUpperCase() + short.slice(1);
 }
 
 // YOUR OWN copy is your row in the readers, or null if it isn't on your own shelves
@@ -77,6 +83,15 @@ function ClubBookPage() {
             document.getElementById("discussion")?.scrollIntoView();
         }
     }, [isLoaded, hash, key]);
+
+    // A link ending in #meetings (meeting news in "What's new") scrolls to the Meetings card,
+    // once the meetings have loaded and the card is there
+    const meetingsLoaded = Boolean(book) && meetings.meetings !== null;
+    useEffect(() => {
+        if (meetingsLoaded && hash === "#meetings") {
+            document.getElementById("meetings")?.scrollIntoView();
+        }
+    }, [meetingsLoaded, hash, key]);
 
     // Loads the book again after starting or finishing it, so the members' list is right too.
     // BookHeader shows an error if this throws
@@ -142,7 +157,8 @@ function ClubBookPage() {
         return {
             percent: next.goal.percent,
             reached,
-            text: `${place} · ${formatMeetingTime(next.startsAt, false)}`,
+            // Short: "Page 721 · 6 Jan". Without "About", and only the first part of "Chapter 12 · about page 151"
+            text: `${shortenPlace(place)} · ${formatShortDay(next.startsAt)}`,
             // "Reading goal for Sunday, 10 January: page 210, 52 pages to go."
             srText: `Reading goal for ${day}: ${place.replace(/^./, (l) => l.toLowerCase())}${reached ? ", you're there" : left}.`,
         };
@@ -203,21 +219,20 @@ function ClubBookPage() {
                         onProgress={handleProgress}
                         onChange={reload}
                         renderBar={getTimeline()}
-                        // Nothing when the meetings couldn't be loaded, so the page still works
-                        aside={
-                            meetings.meetings ? (
-                                <NextMeeting
-                                    clubId={id!}
-                                    bookId={book.id}
-                                    state={meetings}
-                                    getStartPlace={(unit) => getStartPlace(yourCopy, book.pageCount, unit)}
-                                    pollState={pollState}
-                                    // From "What's new": the poll opens right away
-                                    openPollAtStart={hash === "#find-a-time"}
-                                />
-                            ) : undefined
-                        }
                     />
+                    {/* Meetings get their own full-width card under the top card. It doesn't show
+                        when the meetings can't be loaded, or an older server doesn't have them */}
+                    {meetings.meetings && (
+                        <MeetingsCard
+                            clubId={id!}
+                            bookId={book.id}
+                            state={meetings}
+                            getStartPlace={(unit) => getStartPlace(yourCopy, book.pageCount, unit)}
+                            pollState={pollState}
+                            // From "What's new": the poll opens right away
+                            openPollAtStart={hash === "#find-a-time"}
+                        />
+                    )}
                     {/* Wide screens: Discussion on the left (2 of 3 columns), Members' progress on
                         the right. Phones: Members' progress first, so it comes first in the code too,
                         and lg:row-start-1 puts both in the same row */}

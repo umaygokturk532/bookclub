@@ -38,13 +38,11 @@ interface BookHeaderProps {
     // It also gets the text next to the bar ("45%"), and puts it there itself, so the text stays
     // next to the bar when the timeline has space above or below it
     renderBar?: (percent: number, label: string) => ReactNode;
-    // Only on a club's page: "Next meeting". On the right on wide screens, under the progress on phones
-    aside?: ReactNode;
 }
 
 // The top card on both book pages. All its buttons change only YOUR OWN copy,
 // so they use your own shelf routes, also on a club's page
-function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBar, aside }: BookHeaderProps) {
+function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBar }: BookHeaderProps) {
     const [isUpdating, setIsUpdating] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -153,10 +151,12 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBa
     }
 
     return (
-        <section className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 text-card-foreground lg:flex-row">
+        <section className="rounded-xl border border-border bg-card p-5 text-card-foreground">
             {/* On phones the cover sits next to the title, and the progress goes under both.
-                On wide screens the cover takes up both rows, so the progress is under the title */}
-            <div className="grid min-w-0 flex-1 grid-cols-[7rem_minmax(0,1fr)] items-start gap-5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                On wide screens the cover takes up both rows, so the progress is under the title.
+                The first row is only as high as the title (auto), the second takes the rest (1fr),
+                so there's no big empty space between the author and the progress */}
+            <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:grid-rows-[auto_1fr]">
                 <div
                     className="aspect-[2/3] overflow-hidden rounded-sm shadow-md sm:row-span-2"
                     style={{ backgroundColor: color }}
@@ -187,14 +187,6 @@ function BookHeader({ book, yourCopy, finishedAt, onProgress, onChange, renderBa
                     {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
                 </div>
             </div>
-
-            {/* A thin line above it on phones, on its left on wide screens. The cover, title and bar
-                keep the rest of the width */}
-            {aside && (
-                <div className="border-t border-border pt-5 lg:w-[220px] lg:shrink-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-                    {aside}
-                </div>
-            )}
         </section>
     );
 }

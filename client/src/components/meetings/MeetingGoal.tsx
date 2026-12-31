@@ -22,11 +22,13 @@ function describePerDay(distance: NotReached, startsAt: string) {
 
 interface MeetingGoalProps {
     meeting: Meeting;
+    // Without its own background, inside the Meetings card's wide row (no box in a box)
+    bare?: boolean;
 }
 
 // A meeting's "read up to", shown as a goal: the place in big letters, a bar from the start of
 // the book to the goal with your place in it, and how much is left. Green when you're there
-function MeetingGoal({ meeting }: MeetingGoalProps) {
+function MeetingGoal({ meeting, bare = false }: MeetingGoalProps) {
     const place = meeting.readerPlace?.text;
     if (!place) return null;
 
@@ -37,9 +39,11 @@ function MeetingGoal({ meeting }: MeetingGoalProps) {
 
     return (
         <div
-            className={`mt-3 rounded-lg p-3 ${
-                reached ? "border border-success/60 bg-success/10" : "bg-secondary/50"
-            }`}
+            className={
+                bare
+                    ? ""
+                    : `mt-3 rounded-lg p-3 ${reached ? "border border-success/60 bg-success/10" : "bg-secondary/50"}`
+            }
         >
             <p className="flex items-center gap-1.5 text-xs font-semibold">
                 <Flag className="h-3.5 w-3.5" aria-hidden="true" />
@@ -57,7 +61,8 @@ function MeetingGoal({ meeting }: MeetingGoalProps) {
             )}
 
             {reached ? (
-                <p className="mt-2 flex items-center gap-1 text-sm font-medium">
+                // Without a background, the Check and the text are green themselves
+                <p className={`mt-2 flex items-center gap-1 text-sm font-medium ${bare ? "text-success" : ""}`}>
                     <Check className="h-4 w-4 text-success" strokeWidth={3} aria-hidden="true" />
                     You're there!
                 </p>

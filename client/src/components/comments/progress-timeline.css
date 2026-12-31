@@ -141,8 +141,8 @@
     }
 }
 
+/* It waves around the pole: the flag's own style sets transform-origin to the pole's side */
 .timeline-flag-wave {
-    transform-origin: left center;
     animation: timeline-flag-wave 1s ease-in-out var(--delay, 0ms) both;
 }
 

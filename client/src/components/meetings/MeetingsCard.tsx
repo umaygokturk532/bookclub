@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Calendar } from "lucide-react";
 import ConfirmModal from "@/components/ConfirmModal";
 import Modal from "@/components/Modal";
 import type { StartPlace } from "@/components/comments/CommentForm";
@@ -31,7 +30,7 @@ import type { Meeting, MeetingInput, MeetingSuggestion } from "@/types/meeting";
 const textButton =
     "inline-flex min-h-8 cursor-pointer items-center rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
-interface NextMeetingProps {
+interface MeetingsCardProps {
     clubId: string;
     bookId: string;
     // From useMeetings
@@ -44,8 +43,9 @@ interface NextMeetingProps {
     openPollAtStart?: boolean;
 }
 
-// "Next meeting" in the top card of a club's book page, with the form, cancelling and the rest
-function NextMeeting({ clubId, bookId, state, getStartPlace, pollState, openPollAtStart = false }: NextMeetingProps) {
+// The Meetings card on a club's book page: the next meeting as one wide row, the open poll,
+// "Plan a meeting", and all the forms and questions that go with them
+function MeetingsCard({ clubId, bookId, state, getStartPlace, pollState, openPollAtStart = false }: MeetingsCardProps) {
     const { meetings, answerErrors, answer, vote } = state;
     // The form: "new", a meeting to change, or closed
     const [editing, setEditing] = useState<Meeting | "new" | null>(null);
@@ -127,10 +127,12 @@ function NextMeeting({ clubId, bookId, state, getStartPlace, pollState, openPoll
         setRemoving(null);
     }
 
-    function renderDetails(meeting: Meeting) {
+    // layout "row": the wide row in this card. The "More meetings" pop-up keeps the narrow look
+    function renderDetails(meeting: Meeting, layout: "row" | "stack" = "stack") {
         return (
             <MeetingDetails
                 meeting={meeting}
+                layout={layout}
                 errors={answerErrors}
                 onAnswer={(choice) => answer(meeting, choice)}
                 onEdit={() => setEditing(meeting)}
@@ -144,44 +146,31 @@ function NextMeeting({ clubId, bookId, state, getStartPlace, pollState, openPoll
     }
 
     return (
-        <div>
-            <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
-                <Calendar className="h-4 w-4" aria-hidden="true" />
-                Next meeting
-            </h2>
-
-            {next ? (
-                <>
-                    {renderDetails(next)}
-                    <div className="mt-1 -ml-1.5 flex flex-wrap">
-                        {more.length > 0 && (
-                            <button type="button" className={textButton} onClick={() => setShowAll(true)}>
-                                {more.length === 1 ? "1 more meeting" : `${more.length} more meetings`}
-                            </button>
-                        )}
-                        <button type="button" className={textButton} onClick={startPlanning}>
-                            Add another
+        // Its own full-width card under the top card. id="meetings": links from "What's new" scroll here
+        <section id="meetings" className="scroll-mt-6 rounded-xl border border-border bg-card p-5 text-card-foreground">
+            {/* The top line: the title, and on the right "1 more meeting" and "Plan a meeting".
+                With no meeting and no poll, "No meeting planned" stands in this line too */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h2 className="font-serif text-lg font-semibold">Meetings</h2>
+                {!next && !poll && <p className="text-sm text-muted-foreground">No meeting planned</p>}
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                    {more.length > 0 && (
+                        <button type="button" className={textButton} onClick={() => setShowAll(true)}>
+                            {more.length === 1 ? "1 more meeting" : `${more.length} more meetings`}
                         </button>
-                    </div>
-                </>
-            ) : poll ? (
-                // No meeting yet, but the club is finding a time: only the poll, below
-                <button type="button" className={`${textButton} -ml-1.5`} onClick={startPlanning}>
-                    Plan a meeting
-                </button>
-            ) : (
-                <>
-                    <p className="text-sm text-muted-foreground">No meeting planned</p>
-                    <Button size="lg" variant="outline" className="mt-2" onClick={startPlanning}>
+                    )}
+                    <Button size="lg" variant="outline" onClick={startPlanning}>
                         Plan a meeting
                     </Button>
-                </>
-            )}
+                </div>
+            </div>
 
-            {/* The open poll stands here too, under the meeting if there is one */}
+            {next && <div className="mt-4">{renderDetails(next, "row")}</div>}
+
+            {/* The open poll: one low row under the meeting, or the first row without one */}
             {poll && (
-                <div className="mt-4 border-t border-border pt-4">
-                    <PollCard poll={poll} onOpen={() => setPollOpen(true)} />
+                <div className={next ? "mt-4 border-t border-border pt-4" : "mt-4"}>
+                    <PollCard poll={poll} layout="row" onOpen={() => setPollOpen(true)} />
                 </div>
             )}
 
@@ -276,8 +265,8 @@ function NextMeeting({ clubId, bookId, state, getStartPlace, pollState, openPoll
                     onClose={() => setCancelling(null)}
                 />
             )}
-        </div>
+        </section>
     );
 }
 
-export default NextMeeting;
+export default MeetingsCard;
